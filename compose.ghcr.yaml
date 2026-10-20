@@ -11,7 +11,8 @@ services:
       TZ: ${TZ:-America/Chicago}
       PUID: ${PUID:-99}
       PGID: ${PGID:-100}
-      APP_PASSWORD: ${APP_PASSWORD:-}
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in your private .env file (at least 12 characters)}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     volumes:
       - "${CALENDAR_APP_DATA_DIR:-/mnt/user/appdata/calendar-app}:/data"
     stop_grace_period: 15s

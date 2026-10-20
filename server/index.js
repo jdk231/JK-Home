@@ -1,8 +1,12 @@
 import { openStore } from './db.js';
 import { createApp } from './app.js';
+import { readAuthConfig } from './config.js';
 
+let auth;
+try { auth = readAuthConfig(); }
+catch (error) { console.error(error.message); process.exit(1); }
 const store = openStore(process.env.DATA_DIR || './data');
-const { app, syncFeeds } = createApp(store);
+const { app, syncFeeds } = createApp(store, auth);
 const port = Number(process.env.PORT) || 3000;
 const server = app.listen(port, '0.0.0.0', () => {
   console.log(`Calendar App is ready at http://localhost:${port}`);

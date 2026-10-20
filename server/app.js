@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DateTime } from 'luxon';
 import { COLORS, validateEvent, localFeed, validateFeed } from './calendar.js';
 import { downloadFeed, normalizeFeedUrl } from './feed.js';
+import { readAuthConfig } from './config.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sessionCookie = 'calendar_app_session';
@@ -24,7 +25,10 @@ export function expandInWorker(text, from, to) {
 
 export function createApp(store, options = {}) {
   const app = express();
-  const password = options.password ?? process.env.APP_PASSWORD;
+  const { password, cookieSecure } = readAuthConfig({
+    APP_PASSWORD: options.password ?? process.env.APP_PASSWORD,
+    COOKIE_SECURE: options.cookieSecure ?? process.env.COOKIE_SECURE,
+  });
   const downloader = options.downloader || downloadFeed;
   const expand = options.expand || expandInWorker;
   const sessions = new Map(); const attempts = new Map(); const cache = new Map();
@@ -45,13 +49,12 @@ export function createApp(store, options = {}) {
     next();
   });
   const authorized = req => {
-    if (!password) return true;
     const token = req.headers.cookie?.split(';').map(c => c.trim()).find(c => c.startsWith(`${sessionCookie}=`))?.slice(sessionCookie.length + 1);
     const expires = sessions.get(token);
     return expires && expires > Date.now();
   };
   app.get('/api/health', (_req, res) => { store.db.prepare('SELECT 1').get(); res.json({ status: 'ok' }); });
-  app.get('/api/auth', (req, res) => res.json({ required: !!password, authenticated: !!authorized(req) }));
+  app.get('/api/auth', (req, res) => res.json({ required: true, authenticated: !!authorized(req) }));
   app.post('/api/login', (req, res) => {
     const key = req.socket.remoteAddress;
     const attempt = attempts.get(key) || { count: 0, reset: Date.now() + 60000 };
@@ -59,10 +62,10 @@ export function createApp(store, options = {}) {
     if (++attempt.count > 10) return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' });
     attempts.set(key, attempt);
     const hash = val => createHash('sha256').update(String(val || '')).digest();
-    if (password && !timingSafeEqual(hash(req.body.password), hash(password))) return res.status(401).json({ error: 'That password did not match.' });
+    if (!timingSafeEqual(hash(req.body?.password), hash(password))) return res.status(401).json({ error: 'That password did not match.' });
     for (const [token, expires] of sessions) if (expires < Date.now()) sessions.delete(token);
     const token = randomUUID(); sessions.set(token, Date.now() + 30 * 86400000);
-    res.setHeader('Set-Cookie', `${sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${req.secure ? '; Secure' : ''}`);
+    res.setHeader('Set-Cookie', `${sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${cookieSecure || req.secure ? '; Secure' : ''}`);
     res.json({ ok: true });
   });
   app.use('/api', (req, res, next) => authorized(req) ? next() : res.status(401).json({ error: 'Enter your home password to continue.' }));

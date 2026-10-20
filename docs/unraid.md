@@ -4,6 +4,8 @@ This guide uses your actual project: [jdk231/CalendarApp](https://github.com/jdk
 
 Start with step 1. Then choose **either** the standard Unraid Docker screen (step 2A) **or** Compose (step 2B). Both run the same application. The standard Docker screen requires no Compose plugin.
 
+**A home password is required.** Choose a unique password of at least 12 characters. Everyone with it can view and change the calendar, tasks, and lists. If upgrading an older installation, add `APP_PASSWORD` before pulling/recreating the container; the app now refuses to start with an empty or short password.
+
 ## 1. Allow Unraid to download the image
 
 The image currently requires GitHub authentication. Choose one of these access methods before installing it.
@@ -47,7 +49,7 @@ Use **Add another Path, Port, Variable, Label or Device** to add these mappings.
 | Variable | Time zone | `TZ` | `America/Chicago` |
 | Variable | User ID | `PUID` | `99` |
 | Variable | Group ID | `PGID` | `100` |
-| Variable, optional | Home password | `APP_PASSWORD` | A shared password you choose, or omit for trusted LAN access |
+| Variable, required | Home password | `APP_PASSWORD` | Your unique password of at least 12 characters |
 
 Apply/Create the container, wait for the image to download, and return to the Docker tab. Turn **Auto-Start** on for `calendar-app`. [Unraid's container settings reference](https://docs.unraid.net/unraid-os/using-unraid-to/run-docker-containers/managing-and-customizing-containers/).
 
@@ -59,7 +61,7 @@ Use this option if Docker Compose or a Compose management plugin is already avai
 
 ### Compose Manager interface
 
-Create a stack named **calendar-app**. In its Compose/YAML editor, paste the following. These defaults do not require a separate `.env` file:
+Create a stack named **calendar-app**. In its Compose/YAML editor, paste the following. Then create the private environment file described just below it; Compose reads the password from that file.
 
 ```yaml
 services:
@@ -74,8 +76,8 @@ services:
       TZ: America/Chicago
       PUID: "99"
       PGID: "100"
-      # Optional: uncomment and choose a shared home password.
-      # APP_PASSWORD: "choose-a-home-password"
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in the private .env file (at least 12 characters)}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     volumes:
       - /mnt/user/appdata/calendar-app:/data
     stop_grace_period: 15s
@@ -89,7 +91,9 @@ services:
         max-file: "3"
 ```
 
-Save it, then use the plugin's pull/start controls to start the stack. Button labels vary between plugin versions. If you kept the image private, complete the registry login in step 1 before pulling it.
+In the stack's **.env / environment-file editor**, add `APP_PASSWORD='your chosen password'`, replacing the text inside the single quotes with your own unique password of at least 12 characters. The example is an instruction, not a password to reuse. Use single quotes to preserve `$`, `#`, and spaces; a generated hexadecimal password avoids quoting issues. Save both files, then use the plugin's pull/start controls to start the stack. Button labels vary between plugin versions. If you kept the image private, complete the registry login in step 1 before pulling it.
+
+If the plugin does not provide a `.env` editor, create `.env` beside the stack's Compose file using the terminal instructions below. Keep that file on Unraid and out of GitHub.
 
 ### Terminal instead of a Compose editor
 
@@ -101,7 +105,15 @@ cd /mnt/user/appdata/calendar-app-compose
 nano compose.yaml
 ```
 
-Paste the YAML above. In nano, press **Ctrl+O**, Enter, then **Ctrl+X** to save and exit. Then run:
+Paste the YAML above. In nano, press **Ctrl+O**, Enter, then **Ctrl+X** to save and exit. Next generate a random home password and save it privately:
+
+```sh
+[ -e .env ] || (umask 077; set -C; printf "APP_PASSWORD='%s'\n" "$(openssl rand -hex 24)" > .env)
+chmod 600 .env
+nano .env
+```
+
+The command creates `.env` only if it does not already exist. For an existing file, use the editor to add or update `APP_PASSWORD` with your own unique password of at least 12 characters. Save the password in your password manager so you can enter it on the tablet. Close nano, then run:
 
 ```sh
 docker compose pull
@@ -109,7 +121,7 @@ docker compose up -d
 docker compose ps
 ```
 
-The source repository is private, so anonymous `curl` downloads of its raw files will not work. Pasting the small Compose configuration avoids needing a Git checkout or source-repository token on Unraid.
+Pasting the Compose configuration works with a private or public source repository and avoids needing a Git checkout or source-repository token on Unraid.
 
 ## 3. Open Calendar App
 
@@ -121,7 +133,7 @@ http://YOUR-UNRAID-IP:3080
 
 Replace `YOUR-UNRAID-IP` with the address you use to open your Unraid server. For example, if its address is `192.168.1.20`, open `http://192.168.1.20:3080`. If you changed the **host** port, use that number instead. The container port remains `3000`.
 
-If you set `APP_PASSWORD`, enter that home password. Then:
+Enter the home password you set as `APP_PASSWORD`. This is separate from any GHCR token used to download the image. Then:
 
 1. Open **Settings** and set your household name and home time zone.
 2. Choose your preferred default calendar view, week start, and clock style.
@@ -138,7 +150,17 @@ Tap the app's fullscreen button if supported. For a permanent wall display, conf
 
 The app adapts to the browser's usable viewport, including display scaling and browser controls. Final screen-sleep, startup, and Silk behavior should be checked on the actual tablet.
 
+## Network access and HTTPS
+
+Keep port `3080` on your trusted home network. **Do not forward it through your router or enable public tunnel access to the plain-HTTP app.** HTTP does not encrypt the home password or calendar traffic. For access away from home, use a VPN into your home network, or a properly secured HTTPS reverse proxy with a valid certificate.
+
+For an HTTPS reverse proxy, preserve the original `Host` header, point its upstream at the calendar container's port `3000` (or Unraid host port `3080`), and restrict direct access to the upstream. Add environment variable `COOKIE_SECURE=true` to the container, or add it to the Compose `.env` file. Recreate the container and always open the **HTTPS** URL, including on the tablet. This makes the login cookie HTTPS-only without trusting client-supplied proxy headers. Leave it `false` when using the LAN's HTTP URL; a Secure cookie will not work there.
+
+The home password protects the app, but does not provide separate users or administrator permissions. Unraid administrators and anyone with access to its appdata/backups can read the database, saved calendar links, and container configuration. Keep those locations private. [Security and publication notes](../SECURITY.md).
+
 ## Update Calendar App
+
+Before the first update from a version with optional passwords, configure `APP_PASSWORD` with at least 12 characters in your container template or private Compose `.env` file. Back up the data folder as described below.
 
 After a new [GitHub Actions build](https://github.com/jdk231/CalendarApp/actions) finishes successfully:
 
@@ -152,6 +174,8 @@ docker compose up -d
 ```
 
 Do not run `--build` for a normal installation; GitHub has already built the image. Data persists in the mapped `/data` folder when the container is replaced.
+
+To change a forgotten home password, edit `APP_PASSWORD` in the Unraid template or `.env`, then recreate the container. A restart/recreation clears existing login sessions, so every browser signs in again. A password change does not erase calendar data.
 
 ## Back up or upgrade an existing installation
 
@@ -167,6 +191,8 @@ When switching an existing installation to the new `calendar-app` container name
 | --- | --- |
 | `unauthorized`, `denied`, or `failed to authorize` during pull | Complete step 1. Image access is controlled by the **calendarapp package** visibility or your GHCR login. |
 | `manifest unknown` | Use `ghcr.io/jdk231/calendarapp:latest` exactly and check that the latest Actions run finished successfully. |
+| Compose says `Set APP_PASSWORD`, or startup says `Set APP_PASSWORD` | Set a unique password of at least 12 characters in the private `.env` beside Compose, or in the Unraid container's `APP_PASSWORD` variable; recreate the container. |
+| Login succeeds but returns to the password screen | If `COOKIE_SECURE=true`, use the HTTPS URL. For a LAN HTTP installation, set it to `false` and recreate the container. |
 | Port `3080` is already allocated | Change only the host port, e.g. `3081:3000`, then open port `3081` in the browser. |
 | Page will not open | Confirm the container is running, use the server's LAN IP, and check the TCP port mapping. |
 | Startup reports a database permission error | Map `/data` Read/Write; use `PUID=99`, `PGID=100` for the normal Unraid appdata share, or IDs matching your custom folder owner. |
@@ -187,9 +213,9 @@ curl -f http://127.0.0.1:3080/api/health
 
 A healthy response is `{"status":"ok"}`. This endpoint does not require the home password. Use your chosen host port if it differs from `3080`.
 
-## Optional Compose overrides
+## Repository Compose configuration
 
-The repository's `compose.yaml` supports these `.env` values:
+The repository's `compose.yaml` supports these `.env` values. `APP_PASSWORD` is required; the rest have defaults:
 
 ```dotenv
 CALENDAR_APP_IMAGE=ghcr.io/jdk231/calendarapp:latest
@@ -199,6 +225,7 @@ TZ=America/Chicago
 PUID=99
 PGID=100
 APP_PASSWORD=
+COOKIE_SECURE=false
 ```
 
-The pasted YAML in step 2B uses direct values for a simple first install. Edit those values in the YAML, or use the repository's `compose.yaml` if you prefer `.env` overrides. Keep private passwords out of Git.
+Fill in `APP_PASSWORD` before starting; there is no shipped password. The pasted YAML in step 2B reads `APP_PASSWORD` and `COOKIE_SECURE` from `.env` and uses direct values for the other settings. Edit those values in the YAML, or use the repository's `compose.yaml` for the full set of overrides. Never upload `.env`, the appdata folder, backups, calendar feed links, or GHCR tokens to GitHub. Making the source or image public does not make server data public by itself.

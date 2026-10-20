@@ -15,6 +15,7 @@ A self-hosted family calendar with a cream and forest-green interface, designed 
 | Host data folder → container folder | `/mnt/user/appdata/calendar-app` → `/data` read/write |
 | Time zone | `America/Chicago` |
 | User / group | `PUID=99`, `PGID=100` |
+| Required home password | `APP_PASSWORD`, unique and at least 12 characters |
 
 The image requires GHCR access unless you make the package public. The guide explains both choices. The source repository can stay private. You do not need to copy the application source to Unraid or install Node.js there.
 
@@ -26,7 +27,7 @@ The image requires GHCR access unless you make the package public. The guide exp
 - Apple iCloud and Google subscription links, refreshed on the server every 15 minutes. Browsers check for changes every minute and when returning from sleep. Failed refreshes retain the last saved events.
 - One-time `.ics` imports, recurring events, exclusions, moved occurrences, all-day and multi-day events, and daylight-saving handling.
 - Local event creation, editing, deletion, daily/weekly/monthly repetition, and `.ics` export. Editing or deleting a recurring local event affects the whole series. Monthly repetitions skip months without that date number.
-- Shared tasks, shopping list, fullscreen button, optional shared password, and persistent SQLite storage.
+- Shared tasks, shopping list, fullscreen button, required shared password, and persistent SQLite storage.
 - A labeled sample preview at `/?demo=1`; sample plans are not saved into your calendars.
 
 **Imported calendars are read-only.** Edit subscription events in their original Apple/Google calendar and refresh. An imported file is a snapshot. Google OAuth, private iCloud CalDAV login, two-way account sync, invitations, reminders, and per-user permissions are not implemented.
@@ -49,11 +50,11 @@ Subscriptions are downloaded by the server. HTTPS and `webcal://` URLs are suppo
 
 See the [Unraid guide](docs/unraid.md) for the landscape Fire tablet setup, screen timeout, health checks, updates, backups, and troubleshooting. Existing installations should retain their current host data folder. An older database in that folder is automatically copied to the renamed `calendar-app.sqlite` database, with the original retained as a recovery copy.
 
-Calendar App has no required cloud subscription. The server must be online to receive subscription updates. Fonts and assets are served locally; there are no remote fonts or analytics. The optional password is shared by all users; it is not a per-user access system. Keep the default HTTP service on your trusted LAN, or use a VPN/appropriately secured HTTPS proxy for remote access.
+Calendar App has no required cloud subscription. The server must be online to receive subscription updates. Fonts and assets are served locally; there are no remote fonts or analytics. The required home password is shared by all users, who can view and edit data. Keep the default HTTP service on your trusted LAN. Use a VPN or secured HTTPS proxy for remote access; configure `COOKIE_SECURE=true` when using HTTPS. See [security and publication notes](SECURITY.md).
 
 ## Development and publishing
 
-Requires Node.js 24+:
+Requires Node.js 24+. Copy `.env.example` to `.env` and set a unique `APP_PASSWORD` of at least 12 characters before starting. `npm run dev` and `npm start` load that private file automatically; existing shell environment values take precedence.
 
 ```sh
 npm ci
@@ -65,6 +66,6 @@ npm start
 # Production frontend and API: http://localhost:3000
 ```
 
-The [publishing guide](docs/github-deployment.md) describes the existing GitHub connection and updates. Pushes to `main` run the tests, build and smoke-test a Linux AMD64 container, then publish `ghcr.io/jdk231/calendarapp:latest`. [View builds](https://github.com/jdk231/CalendarApp/actions).
+The [publishing guide](docs/github-deployment.md) describes the existing GitHub connection and updates. Pushes to `main` check dependencies, run the tests, build and smoke-test a Linux AMD64 container, then publish `ghcr.io/jdk231/calendarapp:latest`. [View builds](https://github.com/jdk231/CalendarApp/actions).
 
 Tests cover calendar recurrence and time zones, imports, authentication and origin checks, persistence, cached feeds after sync failures, exports, tasks, and upgrades from the old database. `.env`, data files, dependencies, build output, and local artifacts are excluded from Git.
