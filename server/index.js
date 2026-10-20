@@ -5,7 +5,7 @@ const store = openStore(process.env.DATA_DIR || './data');
 const { app, syncFeeds } = createApp(store);
 const port = Number(process.env.PORT) || 3000;
 const server = app.listen(port, '0.0.0.0', () => {
-  console.log(`Hearth is ready at http://localhost:${port}`);
+  console.log(`Calendar App is ready at http://localhost:${port}`);
   syncFeeds();
 });
 const timer = setInterval(syncFeeds, 15 * 60 * 1000);

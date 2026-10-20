@@ -8,6 +8,7 @@ import { COLORS, validateEvent, localFeed, validateFeed } from './calendar.js';
 import { downloadFeed, normalizeFeedUrl } from './feed.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sessionCookie = 'calendar_app_session';
 function fail(message, status = 400) { const error = new Error(message); error.status = status; throw error; }
 function text(value, max = 100) { return String(value || '').trim().slice(0, max); }
 function color(value) { if (!COLORS.includes(value)) fail('Choose a calendar color.'); return value; }
@@ -45,7 +46,7 @@ export function createApp(store, options = {}) {
   });
   const authorized = req => {
     if (!password) return true;
-    const token = req.headers.cookie?.split(';').map(c => c.trim()).find(c => c.startsWith('hearth_session='))?.slice(15);
+    const token = req.headers.cookie?.split(';').map(c => c.trim()).find(c => c.startsWith(`${sessionCookie}=`))?.slice(sessionCookie.length + 1);
     const expires = sessions.get(token);
     return expires && expires > Date.now();
   };
@@ -61,7 +62,7 @@ export function createApp(store, options = {}) {
     if (password && !timingSafeEqual(hash(req.body.password), hash(password))) return res.status(401).json({ error: 'That password did not match.' });
     for (const [token, expires] of sessions) if (expires < Date.now()) sessions.delete(token);
     const token = randomUUID(); sessions.set(token, Date.now() + 30 * 86400000);
-    res.setHeader('Set-Cookie', `hearth_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${req.secure ? '; Secure' : ''}`);
+    res.setHeader('Set-Cookie', `${sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${req.secure ? '; Secure' : ''}`);
     res.json({ ok: true });
   });
   app.use('/api', (req, res, next) => authorized(req) ? next() : res.status(401).json({ error: 'Enter your home password to continue.' }));
@@ -175,7 +176,7 @@ export function createApp(store, options = {}) {
     const event = store.localEvents().find(e => e.id === req.params.id);
     if (!event) fail('Event not found.', 404); res.json(event);
   });
-  app.get('/api/export', (_req, res) => res.type('text/calendar').attachment('hearth-calendar.ics').send(localFeed(store.localEvents())));
+  app.get('/api/export', (_req, res) => res.type('text/calendar').attachment('calendar-app.ics').send(localFeed(store.localEvents())));
   app.post('/api/items', (req, res) => {
     const kind = req.body.kind;
     if (!['task', 'list'].includes(kind) || !text(req.body.title, 200)) fail('Add a task or list item.');

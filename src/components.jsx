@@ -65,11 +65,11 @@ export function CalendarForm({ calendar, onClose, onSaved }) {
       {!calendar && ['apple', 'google'].includes(kind) && <label><span><Link size={14} /> Subscription link</span><input type="text" inputMode="url" autoComplete="off" spellCheck="false" required value={url} onChange={e => setUrl(e.target.value)} placeholder={kind === 'apple' ? 'webcal://p…icloud.com/…' : 'https://calendar.google.com/calendar/ical/…'} /></label>}
       {!calendar && kind === 'ics' && <label className="file-field"><Upload size={24} /><strong>{file?.name || 'Choose a calendar file'}</strong><span>.ics format · up to 5 MB · one-time import</span><input aria-label="Calendar .ics file" type="file" accept=".ics,text/calendar" required onChange={e => { const chosen = e.target.files[0]; if (chosen?.size > 5 * 1024 * 1024) { setError('Maximum file size is 5 MB.'); e.target.value = ''; setFile(null); } else { setFile(chosen); setError(''); } }} /></label>}
       <label>Color<ColorPicker value={color} onChange={setColor} /></label>
-      {calendar && <p className="muted small">{calendar.kind === 'local' ? 'Events on this calendar can be edited in Hearth.' : 'Imported events are read-only. To change the subscription link, remove this calendar and add it again.'}</p>}
+      {calendar && <p className="muted small">{calendar.kind === 'local' ? 'Events on this calendar can be edited in Calendar App.' : 'Imported events are read-only. To change the subscription link, remove this calendar and add it again.'}</p>}
       {calendar?.lastSync && <p className="muted small">Last refreshed {DateTime.fromISO(calendar.lastSync).toRelative()}.</p>}
       <ErrorBox error={calendar?.lastError} />
       <ErrorBox error={error} />
-      {confirmDelete && <div className="error-box"><p>Remove “{calendar.name}” and all its events from Hearth?</p><button type="button" className="button danger" disabled={busy} onClick={remove}>Yes, remove calendar</button></div>}
+      {confirmDelete && <div className="error-box"><p>Remove “{calendar.name}” and all its events from Calendar App?</p><button type="button" className="button danger" disabled={busy} onClick={remove}>Yes, remove calendar</button></div>}
       <footer className="form-footer">{calendar ? <button type="button" className="text-button danger-text" onClick={() => setConfirmDelete(!confirmDelete)}><Trash2 size={16} />Remove</button> : <span className="privacy-note"><Info size={14} />Stored on your server</span>}<Submit busy={busy}>{calendar ? 'Save changes' : 'Add calendar'}<ArrowRight size={17} /></Submit></footer>
     </form>
   </Modal>;
@@ -123,7 +123,7 @@ export function SettingsForm({ settings, calendars, onClose, onSaved, onEditCale
     e.preventDefault(); setBusy(true); setError('');
     try { await send('/settings', 'PUT', data); onSaved(); onClose(); } catch (e) { setError(e.message); setBusy(false); }
   }
-  return <Modal title="Make yourself at home" subtitle="A few little things to make Hearth yours." onClose={onClose}>
+  return <Modal title="Make yourself at home" subtitle="A few little things to make Calendar App yours." onClose={onClose}>
     <form className="form-body" onSubmit={save}>
       <label>Your home’s name<input required maxLength={60} value={data.household} onChange={e => change('household', e.target.value)} /></label>
       <label>Home time zone<input required list="timezones" value={data.timezone} onChange={e => change('timezone', e.target.value)} /><datalist id="timezones">{['America/Chicago', 'America/New_York', 'America/Denver', 'America/Los_Angeles', 'America/Phoenix', 'America/Anchorage', 'Pacific/Honolulu', 'Europe/London', 'Europe/Paris', 'Australia/Sydney', 'UTC'].map(z => <option key={z} value={z} />)}</datalist></label>

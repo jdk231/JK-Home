@@ -1,11 +1,23 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 export function openStore(directory) {
   mkdirSync(directory, { recursive: true });
-  const db = new DatabaseSync(path.join(directory, 'hearth.sqlite'));
+  const databasePath = path.join(directory, 'calendar-app.sqlite');
+  const legacyPath = path.join(directory, 'hearth.sqlite');
+  if (!existsSync(databasePath) && existsSync(legacyPath)) {
+    // VACUUM INTO takes a consistent snapshot, including any uncheckpointed WAL.
+    // Leave the original file as a recovery copy when upgrading existing installs.
+    const migrationPath = path.join(directory, `.calendar-app-migration-${randomUUID()}.sqlite`);
+    try {
+      const legacy = new DatabaseSync(legacyPath);
+      try { legacy.prepare('VACUUM INTO ?').run(migrationPath); } finally { legacy.close(); }
+      renameSync(migrationPath, databasePath);
+    } finally { rmSync(migrationPath, { force: true }); }
+  }
+  const db = new DatabaseSync(databasePath);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id=1), data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS calendars (id TEXT PRIMARY KEY, name TEXT NOT NULL, color TEXT NOT NULL,

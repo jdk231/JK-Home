@@ -1,20 +1,22 @@
 services:
-  hearth:
-    build: .
-    image: hearth-calendar:local
-    container_name: hearth-calendar
+  calendar-app:
+    image: ${CALENDAR_APP_IMAGE:-ghcr.io/jdk231/calendarapp:latest}
+    container_name: calendar-app
     init: true
     restart: unless-stopped
     ports:
-      - "${HEARTH_PORT:-3080}:3000"
+      - "${CALENDAR_APP_PORT:-3080}:3000"
     environment:
       TZ: ${TZ:-America/Chicago}
       PUID: ${PUID:-99}
       PGID: ${PGID:-100}
       APP_PASSWORD: ${APP_PASSWORD:-}
     volumes:
-      - "${HEARTH_DATA_DIR:-/mnt/user/appdata/hearth-calendar}:/data"
+      - "${CALENDAR_APP_DATA_DIR:-/mnt/user/appdata/calendar-app}:/data"
     stop_grace_period: 15s
+    labels:
+      net.unraid.docker.managed: composeman
+      net.unraid.docker.webui: "http://[IP]:[PORT:3000]/"
     logging:
       driver: json-file
       options:

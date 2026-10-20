@@ -32,7 +32,7 @@ export async function downloadFeed(value, redirects = 0) {
   const response = await new Promise((resolve, reject) => {
     const request = https.get(url, { family: chosen.family, lookup: (_host, options, callback) => {
       if (options.all) callback(null, [chosen]); else callback(null, chosen.address, chosen.family);
-    }, headers: { 'User-Agent': 'HearthCalendar/1.0', Accept: 'text/calendar' }, signal: AbortSignal.timeout(15000) }, res => {
+    }, headers: { 'User-Agent': 'CalendarApp/1.0', Accept: 'text/calendar' }, signal: AbortSignal.timeout(15000) }, res => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode)) { res.resume(); resolve({ redirect: res.headers.location }); return; }
       if (res.statusCode !== 200) { res.resume(); reject(new Error(`Calendar provider returned HTTP ${res.statusCode}. Check that sharing is enabled.`)); return; }
       const chunks = []; let bytes = 0;

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
-import { House, CalendarDays, ListTodo, ShoppingBasket, Settings, Plus, ChevronLeft, ChevronRight, RefreshCw, Maximize, Minimize, Check, ArrowUpRight, Leaf, Clock3, MapPin, Repeat2, Link, CircleCheck, WifiOff, Sparkles, MoreHorizontal, ArrowRight, Trash2, LoaderCircle, CheckCheck } from 'lucide-react';
+import { CalendarDays, ListTodo, ShoppingBasket, Settings, Plus, ChevronLeft, ChevronRight, RefreshCw, Maximize, Minimize, Check, ArrowUpRight, Leaf, Clock3, MapPin, Repeat2, Link, CircleCheck, WifiOff, Sparkles, MoreHorizontal, ArrowRight, Trash2, LoaderCircle, CheckCheck } from 'lucide-react';
 import { api, send, rangeFor, onDay, timeLabel, demoData } from './lib.js';
 import { Modal, CalendarForm, EventForm, SettingsForm, ErrorBox, Submit } from './components.jsx';
 
@@ -130,11 +130,11 @@ export default function App() {
   const nextEvent = visibleEvents.filter(e => !e.allDay && DateTime.fromISO(e.start) > homeNow).sort((a, b) => a.start.localeCompare(b.start))[0];
   const syncErrors = calendars.filter(c => c.lastError).length + eventErrors.length;
 
-  if (!auth || (auth.required && !auth.authenticated)) return <div className="welcome-screen"><div className="welcome-logo"><House size={29} /></div><h1>Welcome home.</h1><p>Your family’s plans, all together.</p>{auth ? <form onSubmit={login}><label>Home password<input type="password" required autoFocus value={password} onChange={e => setPassword(e.target.value)} /></label><ErrorBox error={authError} /><Submit>Open Hearth<ArrowRight size={18} /></Submit></form> : <><LoaderCircle className="spin" /><ErrorBox error={authError} />{authError && <button className="button" onClick={() => location.reload()}>Try again</button>}</>}</div>;
+  if (!auth || (auth.required && !auth.authenticated)) return <div className="welcome-screen"><div className="welcome-logo"><CalendarDays size={29} /></div><h1>Calendar App</h1><p>Your family’s plans, all together.</p>{auth ? <form onSubmit={login}><label>Home password<input type="password" required autoFocus value={password} onChange={e => setPassword(e.target.value)} /></label><ErrorBox error={authError} /><Submit>Open Calendar App<ArrowRight size={18} /></Submit></form> : <><LoaderCircle className="spin" /><ErrorBox error={authError} />{authError && <button className="button" onClick={() => location.reload()}>Try again</button>}</>}</div>;
 
   return <div className="app-shell">
     <aside className="sidebar">
-      <a className="brand" href="/" aria-label="Hearth home"><span className="brand-icon"><House size={23} strokeWidth={1.8} /></span><span>hearth<span className="brand-period">.</span></span></a>
+      <a className="brand" href="/" aria-label="Calendar App home"><span className="brand-icon"><CalendarDays size={23} strokeWidth={1.8} /></span><span className="brand-name">Calendar <span>App</span></span></a>
       <div className="household"><span className="home-dot" />{settings.household}</div>
       <nav className="main-nav" aria-label="Main navigation">{[
         ['calendar', CalendarDays, 'Calendar'], ['tasks', ListTodo, 'Tasks'], ['lists', ShoppingBasket, 'Shopping list'],
@@ -151,7 +151,7 @@ export default function App() {
 
     <main className="main-panel">
       <header className="topbar"><div><div className="today-label">{homeNow.toFormat('cccc, LLLL d')}</div><h1>{page === 'calendar' ? 'Room for everything that matters.' : page === 'tasks' ? 'Many hands. One happy home.' : 'The next trip, made easy.'}</h1></div><div className="topbar-right"><div className="clock">{homeNow.toFormat(settings.clock24 ? 'HH:mm' : 'h:mm')}<span>{settings.clock24 ? '' : homeNow.toFormat('a')}</span></div><button className="icon-button fullscreen-button" aria-label={full ? 'Exit fullscreen' : 'Enter fullscreen'} onClick={fullscreen}>{full ? <Minimize size={18} /> : <Maximize size={18} />}</button></div></header>
-      {isDemo && <div className="demo-banner"><span><Sparkles size={15} />A peek at life with Hearth. These are sample plans.</span><a href="/">Use my calendar<ArrowRight size={15} /></a></div>}
+      {isDemo && <div className="demo-banner"><span><Sparkles size={15} />A peek at Calendar App. These are sample plans.</span><a href="/">Use my calendar<ArrowRight size={15} /></a></div>}
       {networkError && <div className="connection-banner" role="status"><WifiOff size={16} />Showing the last loaded data. Reconnecting automatically.<button className="text-button" onClick={refresh}>Retry</button></div>}
       {!state && !isDemo ? <div className="loading-page"><LoaderCircle className="spin" />Getting your home ready…{networkError && <button className="button" onClick={refresh}>Retry</button>}</div> : page !== 'calendar' ? <ItemBoard kind={page} items={page === 'tasks' ? tasks : lists} calendars={calendars} onChanged={refresh} demo={isDemo} notify={notify} /> : <>
         <div className="calendar-toolbar"><div className="period"><h2>{homeDate.toFormat('LLLL')}<span>{homeDate.year}</span></h2><div className="period-controls"><button className="icon-button" aria-label="Previous period" onClick={() => navigate(-1)}><ChevronLeft size={20} /></button><button className="today-button" onClick={() => setDate(DateTime.now().setZone(settings.timezone))}>Today</button><button className="icon-button" aria-label="Next period" onClick={() => navigate(1)}><ChevronRight size={20} /></button></div></div><div className="toolbar-actions"><div className="view-switch" role="group" aria-label="Calendar view">{[['month', 'Month'], ['week', 'Week'], ['agenda', 'Schedule']].map(([id, label]) => <button key={id} className={view === id ? 'active' : ''} onClick={() => setView(id)} aria-pressed={view === id}>{label}</button>)}</div><button className="button primary add-event" onClick={() => newEvent()}><Plus size={18} /><span>Add event</span></button></div></div>

@@ -7,7 +7,7 @@ import { openStore } from '../server/db.js';
 import { createApp } from '../server/app.js';
 
 test('API persists local events, imports ICS, retains feeds on sync failure, and protects writes', async () => {
-  const directory = mkdtempSync(path.join(tmpdir(), 'hearth-test-'));
+  const directory = mkdtempSync(path.join(tmpdir(), 'calendar-app-test-'));
   let store = openStore(directory); let failSync = false;
   const feed = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:imported\r\nSUMMARY:Imported appointment\r\nDTSTART:20261019T150000Z\r\nDTEND:20261019T160000Z\r\nEND:VEVENT\r\nEND:VCALENDAR';
   const { app, syncFeeds } = createApp(store, { password: 'test-home-password', downloader: async () => { if (failSync) throw new Error('offline'); return feed; } });

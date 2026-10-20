@@ -76,7 +76,7 @@ function foldICS(line) {
   return output;
 }
 export function localFeed(events) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hearth//Family Calendar//EN'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Calendar App//Family Calendar//EN'];
   for (const event of events) {
     const zone = event.timezone || 'America/Chicago';
     const when = value => event.allDay ? value.replaceAll('-', '') : DateTime.fromISO(value, { zone }).toFormat("yyyyMMdd'T'HHmmss");
