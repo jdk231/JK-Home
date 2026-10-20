@@ -1,0 +1,14 @@
+node_modules
+dist
+data
+.git
+.env
+.env.*
+.github
+.codex
+.agents
+artifacts
+tests
+scripts
+*.log
+README.md
