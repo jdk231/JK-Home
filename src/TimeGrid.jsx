@@ -47,8 +47,9 @@ export default function TimeGrid({ from, days, events, calendars, settings, now,
             {hours.map(hour => <button className="hour-slot" key={hour} style={{ top: hour * HOUR_HEIGHT }} aria-label={`Add event ${day.toFormat('LLLL d')} at ${hourLabel(hour)}`} onClick={() => onAdd(day.set({ hour, minute: 0, second: 0, millisecond: 0 }))} />)}
             {layoutTimedEvents(events, day).map(({ event, startMinute, endMinute, column, columns }) => {
               const calendar = calendarFor(event);
-              return <button key={event.id} className={`timed-event ${calendar?.color || 'sage'}`} style={{ top: startMinute / 60 * HOUR_HEIGHT, height: (endMinute - startMinute) / 60 * HOUR_HEIGHT, left: `calc(${column / columns * 100}% + 3px)`, width: `calc(${100 / columns}% - 6px)` }} onClick={() => onOpen(event)} aria-label={`${event.title}, ${timeLabel(event, settings)}, ${calendar?.name || 'Calendar'}`} title={`${event.title}\n${timeLabel(event, settings)}–${DateTime.fromISO(event.end).setZone(settings.timezone).toFormat(settings.clock24 ? 'HH:mm' : 'h:mm a')}\n${calendar?.name || ''}`}>
-                <strong>{event.title}</strong><span>{timeLabel(event, settings)}{event.location ? ` · ${event.location}` : ''}</span>
+              const short = endMinute - startMinute <= 30;
+              return <button key={event.id} className={`timed-event ${short ? 'is-short' : ''} ${calendar?.color || 'sage'}`} style={{ top: startMinute / 60 * HOUR_HEIGHT, height: (endMinute - startMinute) / 60 * HOUR_HEIGHT, left: `calc(${column / columns * 100}% + 3px)`, width: `calc(${100 / columns}% - 6px)` }} onClick={() => onOpen(event)} aria-label={`${event.title}, ${timeLabel(event, settings)}, ${calendar?.name || 'Calendar'}`} title={`${event.title}\n${timeLabel(event, settings)}–${DateTime.fromISO(event.end).setZone(settings.timezone).toFormat(settings.clock24 ? 'HH:mm' : 'h:mm a')}\n${calendar?.name || ''}`}>
+                <strong>{event.title}</strong>{!short && <span>{timeLabel(event, settings)}{event.location ? ` · ${event.location}` : ''}</span>}
               </button>;
             })}
             {today && <div className="current-time-line" style={{ top: (now.hour + now.minute / 60) * HOUR_HEIGHT }} aria-label={`Current time ${now.toFormat('h:mm a')}`}><span /></div>}
