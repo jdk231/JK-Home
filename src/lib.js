@@ -11,11 +11,13 @@ export const send = (url, method, body) => api(url, { method, body: body === und
 export function rangeFor(date, view, weekStart) {
   const week = day => day.minus({ days: (day.weekday % 7 - weekStart + 7) % 7 }).startOf('day');
   const from = view === 'month' ? week(date.startOf('month')) : view === 'week' ? week(date) : date.startOf('day');
-  return { from, to: from.plus({ days: view === 'month' ? 42 : view === 'week' ? 7 : 14 }), days: view === 'month' ? 42 : view === 'week' ? 7 : 14 };
+  const days = view === 'day' ? 1 : view === 'month' ? 42 : view === 'week' ? 7 : 14;
+  return { from, to: from.plus({ days }), days };
 }
 export function onDay(event, day) {
   if (event.allDay) return event.start <= day.toISODate() && event.end > day.toISODate();
-  return DateTime.fromISO(event.start) < day.plus({ days: 1 }).startOf('day') && DateTime.fromISO(event.end) > day.startOf('day');
+  const start = DateTime.fromISO(event.start); const end = DateTime.fromISO(event.end);
+  return start < day.plus({ days: 1 }).startOf('day') && (end > day.startOf('day') || +start === +end && start >= day.startOf('day'));
 }
 export function timeLabel(event, settings) {
   return event.allDay ? 'All day' : DateTime.fromISO(event.start).setZone(settings.timezone).toFormat(settings.clock24 ? 'HH:mm' : 'h:mm a');

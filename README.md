@@ -1,6 +1,6 @@
 # Calendar App
 
-A self-hosted family calendar with a cream and forest-green interface, designed for a Fire HD 10 in landscape. Combine Apple and Google calendars, create local events, and share tasks and a shopping list. Your data is stored on your own server.
+A self-hosted family calendar with a cream and forest-green interface, designed for a Fire HD 10 in landscape or portrait. Combine Apple and Google calendars, create local events, and share tasks and a shopping list. Your data is stored on your own server.
 
 ## Install on Unraid
 
@@ -23,7 +23,9 @@ The image requires GHCR access unless you make the package public. The guide exp
 
 ## Features
 
-- Week, month, and 14-day schedule views, calendar colors and filters, home time zone, Sunday/Monday week start, and a 12/24-hour clock.
+- Hourly Day and Week views, Month, and a 14-day Schedule. Timed events follow the hour grid, overlapping events appear side by side, and all-day events have a separate row. A line marks the current home time.
+- A compact toolbar and collapsible navigation menu. The collapsed menu keeps Calendar, Tasks, and Shopping list icons available. Portrait orientation automatically shows Day view; returning to landscape restores the selected landscape view.
+- Calendar colors and filters, home time zone, Sunday/Monday week start, and a 12/24-hour clock. Day is also available as the default view in Settings.
 - Apple iCloud and Google subscription links, refreshed on the server every 15 minutes. Browsers check for changes every minute and when returning from sleep. Failed refreshes retain the last saved events.
 - One-time `.ics` imports, recurring events, exclusions, moved occurrences, all-day and multi-day events, and daylight-saving handling.
 - Local event creation, editing, deletion, daily/weekly/monthly repetition, and `.ics` export. Editing or deleting a recurring local event affects the whole series. Monthly repetitions skip months without that date number.

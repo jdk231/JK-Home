@@ -23,6 +23,8 @@ test('API persists local events, imports ICS, retains feeds on sync failure, and
     const login = await request('/api/login', 'POST', { password: 'test-home-password' });
     assert.equal(login.status, 200); cookie = login.headers.get('set-cookie').split(';')[0];
     const initial = await request('/api/state'); const localId = initial.data.calendars[0].id;
+    assert.equal((await request('/api/settings', 'PUT', { ...initial.data.settings, defaultView: 'day' })).status, 200);
+    assert.equal((await request('/api/state')).data.settings.defaultView, 'day');
     const created = await request('/api/events', 'POST', { title: 'Family dinner', calendarId: localId, start: '2026-10-19T18:00', end: '2026-10-19T19:00', repeat: 'none', allDay: false });
     assert.equal(created.status, 201);
     const imported = await request('/api/calendars', 'POST', { name: 'Google', color: 'blue', kind: 'google', url: 'https://example.com/private.ics' });

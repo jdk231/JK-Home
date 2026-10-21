@@ -144,9 +144,14 @@ The defaults are port `3080`, time zone `America/Chicago`, and storage folder `/
 
 ## 4. Set up your Fire tablet
 
-Use your Fire HD 10 (T76N2B) in **landscape**, connect it to the same home Wi-Fi, and open the Unraid URL in an updated Silk browser. Start with Week view; Schedule uses wider rows for reading from farther away. Month is a compact overview.
+Use your Fire HD 10 (T76N2B), connect it to the same home Wi-Fi, and open the Unraid URL in an updated Silk browser.
 
-Tap the app's fullscreen button if supported. For a permanent wall display, configure a compatible kiosk browser's start URL, landscape mode, and keep-screen-on option. Browser wake-lock support usually requires HTTPS, so the plain-HTTP home-network URL cannot reliably prevent Fire OS from sleeping. Configure screen timeout or kiosk keep-awake on the tablet itself.
+- **Landscape:** choose Day, Week, Month, or Schedule in the compact top toolbar. Day and Week use a scrollable 24-hour grid, with all-day events above it and a line showing the current home time. Overlapping events display side by side. Tap an empty hour to create an event at that time; tap a day heading to open that day.
+- **Portrait:** rotating the tablet automatically switches the calendar to a single Day view. Use Previous, Today, and Next to navigate. Rotating back restores your selected landscape view. Browser fullscreen still requires tapping the fullscreen button.
+- **Menu:** the top-left menu button opens calendar filters, connections, and Settings. Close it to keep a narrow rail with Calendar, Tasks, and Shopping list icons. The calendar uses the remaining screen area. Day can be chosen as the default landscape view in Settings.
+- **After updating:** refresh the tablet browser to load the new layout. Existing calendars, events, tasks, and lists stay in the same data folder.
+
+Tap the app's fullscreen button if supported. For a permanent wall display, configure a compatible kiosk browser's start URL, preferred orientation, and keep-screen-on option. Browser wake-lock support usually requires HTTPS, so the plain-HTTP home-network URL cannot reliably prevent Fire OS from sleeping. Configure screen timeout or kiosk keep-awake on the tablet itself.
 
 The app adapts to the browser's usable viewport, including display scaling and browser controls. Final screen-sleep, startup, and Silk behavior should be checked on the actual tablet.
 
