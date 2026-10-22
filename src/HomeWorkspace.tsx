@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 // @ts-expect-error Existing JSX calendar component.
 import CalendarApp from './App.jsx';
 import MealPlanner from '../kitchen/app/meal-planner';
@@ -7,6 +7,7 @@ import { mealEvents } from '../kitchen/lib/calendar-meals';
 import type { HouseholdUser } from '../kitchen/lib/household';
 export default function HomeWorkspace({user,onSignOut}:{user:HouseholdUser;onSignOut:()=>void}) {
   const kitchen=useKitchen(user.id);
+  useEffect(()=>{if('serviceWorker' in navigator)void navigator.serviceWorker.register('/sw.js').catch(()=>{});},[]);
   const events=useMemo(()=>mealEvents(kitchen.cells),[kitchen.cells]);
   const [recipe,setRecipe]=useState<string>();
   const clearRecipe=useCallback(()=>setRecipe(undefined),[]);
