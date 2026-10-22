@@ -53,7 +53,7 @@ test("household setup, independent logins, authorization, sync and persistence",
     assert.equal((await call("/api/sync", ownerCookie, {"pref:budget": cell(800, 3000)}, "https://attacker.example")).status, 403);
     const recipeKey = Object.keys(seeded).find(k => k.startsWith("recipe:"))!; await call("/api/sync", ownerCookie, {[recipeKey]: cell(null, Date.now() + 5000)});
     const backupPath = app.store.backup(); const backup = JSON.parse(readFileSync(backupPath, "utf8"));
-    assert.equal(backup.app, "Home Planner"); assert.equal(backup.cells[recipeKey].value, null); assert.ok(!readFileSync(backupPath, "utf8").includes("scrypt:"));
+    assert.equal(backup.app, "J&K Home"); assert.equal(backup.cells[recipeKey].value, null); assert.ok(!readFileSync(backupPath, "utf8").includes("scrypt:"));
     const accounts = await (await call("/api/accounts", memberCookie)).text(); assert.ok(!accounts.includes("scrypt:"));
     const wrongPassword = await call("/api/password", memberCookie, {current: "wrong", password: "a-new-password-12345"}); assert.equal(wrongPassword.status, 403);
     const change = await call("/api/password", memberCookie, {current: password, password: "a-new-password-12345"}); assert.equal(change.status, 200);
@@ -61,7 +61,7 @@ test("household setup, independent logins, authorization, sync and persistence",
     assert.equal((await call("/api/session", ownerCookie)).status, 200);
     await call("/api/logout", ownerCookie, {}); assert.equal((await call("/api/session", ownerCookie)).status, 401);
     const secureConfig = readConfig({APP_ORIGIN: "https://recipes.example.ts.net"});
-    const secureCookie = sessionCookie(secureConfig, "token", Date.now() + 10000); assert.ok(secureCookie.startsWith("__Host-home-planner=")); assert.ok(secureCookie.includes("Secure;")); assert.ok(secureCookie.includes("SameSite=Strict"));
+    const secureCookie = sessionCookie(secureConfig, "token", Date.now() + 10000); assert.ok(secureCookie.startsWith("__Host-jk-home=")); assert.ok(secureCookie.includes("Secure;")); assert.ok(secureCookie.includes("SameSite=Strict"));
     await new Promise<void>(resolve => app.server.close(() => resolve())); app.store.close();
     const reopened = new Store(directory); assert.equal(reopened.readCells()[recipeKey].value, null); assert.equal(reopened.readCells()["pref:budget"].value, 77); assert.equal(reopened.accountCount(), 2); reopened.close();
   } finally {

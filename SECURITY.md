@@ -1,6 +1,6 @@
 # Security
 
-Home Planner is intended for a trusted household network or private HTTPS/VPN access. All calendar and kitchen data routes require the same persistent household session. Passwords use scrypt hashes, cookies are HttpOnly/SameSite Strict (Secure for an HTTPS origin), writes check the configured origin, and login/setup attempts are rate limited. Owner setup requires a random code from the container log.
+J&K Home is intended for a trusted household network or private HTTPS/VPN access. All calendar and kitchen data routes require the same persistent household session. Passwords use scrypt hashes, cookies are HttpOnly/SameSite Strict (Secure for an HTTPS origin), writes check the configured origin, and login/setup attempts are rate limited. Owner setup requires a random code from the container log.
 
 Calendar feed and recipe imports validate public network destinations, block private network requests and limit input sizes. Calendar parsing runs in a bounded worker. Optional Ollama is an explicitly configured local service. Public health reveals only service status. Private feed URLs are omitted from calendar list responses and sanitized from provider error messages.
 

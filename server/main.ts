@@ -5,7 +5,7 @@ import path from 'node:path';
 process.umask(0o077);
 const config=readConfig(),app=createCombined(config);
 app.server.listen(config.port,config.host,()=>{
-  console.log(`Home Planner ready at ${config.origin}`);
+  console.log(`J&K Home ready at ${config.origin}`);
   if(app.setupCode)console.log(`FIRST-TIME SETUP CODE: ${app.setupCode}\nUse this code to create the owner account. It changes on restart until setup is finished.`);
   void app.syncFeeds().catch(()=>console.error('Calendar refresh failed. Retry in calendar settings.'));
 });

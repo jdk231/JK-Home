@@ -1,21 +1,21 @@
-name: home-planner
+name: jk-home
 services:
-  home-planner:
-    image: ${HOME_PLANNER_IMAGE:-ghcr.io/jdk231/homeplanner:latest}
-    container_name: home-planner
+  jk-home:
+    image: ${JK_HOME_IMAGE:-ghcr.io/jdk231/jk-home:latest}
+    container_name: jk-home
     user: "99:100"
     init: true
     restart: unless-stopped
     ports:
       - "${LAN_BIND_IP:?Set your Unraid private LAN IP}:${APP_PORT:-3081}:3000"
     environment:
-      APP_ORIGIN: ${APP_ORIGIN:?Set the exact address you will use to open Home Planner}
+      APP_ORIGIN: ${APP_ORIGIN:?Set the exact address you will use to open J&K Home}
       ALLOW_INSECURE_HTTP: ${ALLOW_INSECURE_HTTP:-false}
       TZ: ${TZ:-America/Chicago}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
     volumes:
-      - "${APPDATA_DIR:-/mnt/user/appdata/home-planner}:/data"
+      - "${APPDATA_DIR:-/mnt/user/appdata/jk-home}:/data"
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
     read_only: true

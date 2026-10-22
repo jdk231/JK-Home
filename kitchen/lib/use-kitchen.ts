@@ -8,16 +8,16 @@ export function useKitchen(userId: string) {
   const pending = useRef<Cells>({}); const actor = useRef(""); const clock = useRef(0);
   const [ready,setReady] = useState(false); const [status,setStatus] = useState("Connecting…");
   const busy = useRef(false); const retry = useRef<() => Promise<void>>(async () => {});
-  const storageKey = `home-planner-household-v1:${userId}`;
+  const storageKey = `jk-home-household-v1:${userId}`;
   const persist = useCallback(() => {
     try { localStorage.setItem(storageKey, JSON.stringify({ cells: current.current, pending: pending.current })); }
     catch { setStatus("Device storage full — keep this tab open to sync"); }
     setCells({ ...current.current });
   },[storageKey]);
   useEffect(() => {
-    actor.current = localStorage.getItem("home-planner-device") || newId(); localStorage.setItem("home-planner-device",actor.current);
+    actor.current = localStorage.getItem("jk-home-device") || newId(); localStorage.setItem("jk-home-device",actor.current);
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || localStorage.getItem(`neateat-household-v1:${userId}`) || "{}");
+      const saved = JSON.parse(localStorage.getItem(storageKey) || localStorage.getItem(`home-planner-household-v1:${userId}`) || localStorage.getItem(`neateat-household-v1:${userId}`) || "{}");
       const valid = (input: Cells = {}) => Object.fromEntries(Object.entries(input).filter(([key, c]) => c && Number.isSafeInteger(c.stamp) && c.stamp >= 0 && typeof c.actor === "string" && cellValueSchema(key).safeParse(c.value).success));
       current.current = valid(saved.cells); pending.current = valid(saved.pending);
       clock.current = Math.max(0,...Object.values(current.current).map(c=>c.stamp));
@@ -37,7 +37,7 @@ export function useKitchen(userId: string) {
         for (const snapshot of chunks) {
           const hasWrites = Object.keys(snapshot).length > 0;
           const response = await fetch("/api/sync", { method: hasWrites ? "POST" : "GET", headers: hasWrites ? {"Content-Type":"application/json"} : undefined, body: hasWrites ? JSON.stringify(snapshot) : undefined, cache:"no-store", signal: AbortSignal.timeout(15000) });
-          if (!response.ok) {if(response.status===401)window.dispatchEvent(new Event("home-planner:auth-required")); throw new Error(response.status===401 ? "Sign in again to sync" : "Sync paused · tap to retry");}
+          if (!response.ok) {if(response.status===401)window.dispatchEvent(new Event("jk-home:auth-required")); throw new Error(response.status===401 ? "Sign in again to sync" : "Sync paused · tap to retry");}
           const remote = (await response.json() as {cells: Cells}).cells;
           if (!alive) return;
           current.current = mergeCells(current.current,remote);

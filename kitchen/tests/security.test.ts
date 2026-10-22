@@ -40,7 +40,7 @@ test("HTTPS proxy origins enforce secure sessions, origin checks, JSON types, an
     const response = await post("/api/setup", JSON.stringify(account));
     assert.equal(response.status, 201);
     const cookie = response.headers.get("set-cookie")!;
-    assert.match(cookie, /^__Host-home-planner=/);
+    assert.match(cookie, /^__Host-jk-home=/);
     for (const flag of ["HttpOnly", "SameSite=Strict", "Secure", "Path=/"]) assert.ok(cookie.includes(flag));
     assert.ok(!cookie.includes("Domain="));
     const token = cookie.split(";")[0].split("=")[1];
@@ -84,7 +84,7 @@ test("current and legacy JSON backups restore atomically without importing crede
     assert.deepEqual(store.readCells(), before);
     assert.throws(() => store.restore({...legacy, cells: {"pref:budget": cell(-5)}}));
     const backup = JSON.parse(readFileSync(store.backup(), "utf8"));
-    assert.equal(backup.app, "Home Planner");
+    assert.equal(backup.app, "J&K Home");
     assert.deepEqual(backupValues(backup)["pref:budget"], 50);
     store.close();
     const reopened = new Store(directory);

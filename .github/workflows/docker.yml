@@ -1,4 +1,4 @@
-name: Test and publish Home Planner
+name: Test and publish J&K Home
 on:
   push:
     branches: [main]
@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: home-planner-${{ github.ref }}
+  group: jk-home-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   checks:
@@ -53,10 +53,10 @@ jobs:
           context: .
           platforms: linux/amd64
           load: true
-          tags: home-planner:ci
+          tags: jk-home:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - run: bash scripts/smoke-container.sh home-planner:ci
+      - run: bash scripts/smoke-container.sh jk-home:ci
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
         with:
           registry: ghcr.io
@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/${REPOSITORY,,}"
-          docker tag home-planner:ci "$image:latest"
-          docker tag home-planner:ci "$image:sha-$REVISION"
+          docker tag jk-home:ci "$image:latest"
+          docker tag jk-home:ci "$image:sha-$REVISION"
           docker push "$image:sha-$REVISION"
           docker push "$image:latest"

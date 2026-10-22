@@ -14,7 +14,7 @@ import { backupValues } from '../kitchen/lib/backup';
 import { openStore } from '../server/db.js';
 
 test('one household session protects both APIs; meal plans feed calendar and shopping',async()=>{
-  const dir=mkdtempSync(path.join(tmpdir(),'home-planner-test-'));
+  const dir=mkdtempSync(path.join(tmpdir(),'jk-home-test-'));
   const oldCalendar=openStore(dir);
   oldCalendar.db.prepare('INSERT INTO items VALUES (?,?,?)').run('legacy-item','list',JSON.stringify({title:'Paper towels',done:false}));oldCalendar.close();
   const config=readConfig({DATA_DIR:dir,APP_ORIGIN:'http://localhost:3131'}),app=createCombined(config);
@@ -40,6 +40,7 @@ test('one household session protects both APIs; meal plans feed calendar and sho
     const imported=Object.entries(cells).filter(([key])=>key.startsWith('grocery:'));
     assert.equal(imported.length,1);assert.equal((imported[0][1] as {value:{name:string}}).value.name,'Paper towels');
     assert.ok(backupValues({app:'Meal Plan App',version:1,cells})['slot:2026-10-20:Dinner']);
+    assert.ok(backupValues({app:'Home Planner',version:1,cells})['slot:2026-10-20:Dinner']);
     const meals=mealEvents(cells);assert.equal(meals.length,1);assert.equal(meals[0].title,`Dinner · ${recipe.title}`);assert.equal(meals[0].start,'2026-10-20');assert.equal(meals[0].end,'2026-10-21');
     assert.ok(groceries(cells,['2026-10-20'],STARTER_RECIPES,[],true).length>0);
     assert.equal(mealEvents({...cells,[`recipe:${recipe.id}`]:{value:null,stamp:Date.now(),actor:'test'}}).length,0);

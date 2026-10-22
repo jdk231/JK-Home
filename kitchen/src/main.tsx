@@ -12,9 +12,9 @@ import type { HouseholdUser } from "../lib/household";
 import "../app/globals.css";
 import "./self-hosted.css";
 import "../../src/home.css";
-const PROFILE = "home-planner-household-profile";
+const PROFILE = "jk-home-household-profile";
 // Read existing offline profiles after the rename.
-if (!localStorage.getItem(PROFILE)) { const old = localStorage.getItem("neateat-household-profile"); if (old) localStorage.setItem(PROFILE, old); }
+if (!localStorage.getItem(PROFILE)) { const old = localStorage.getItem("home-planner-household-profile") || localStorage.getItem("neateat-household-profile"); if (old) localStorage.setItem(PROFILE, old); }
 function App() {
   const [user, setUser] = useState<HouseholdUser | null>(null), [loading, setLoading] = useState(true);
   const [setup, setSetup] = useState(false), [error, setError] = useState("");
@@ -27,28 +27,28 @@ function App() {
       else if (response.status === 401) { setUser(null); setSetup(!!result.needsSetup); }
       else throw new Error(result.error || "The kitchen could not be reached.");
     } catch {
-      try { const saved = JSON.parse(localStorage.getItem(PROFILE) || "null"); if (saved?.id && saved?.name && saved?.accountId) setUser(saved); else setError("Connect to your server to open Home Planner for the first time."); }
+      try { const saved = JSON.parse(localStorage.getItem(PROFILE) || "null"); if (saved?.id && saved?.name && saved?.accountId) setUser(saved); else setError("Connect to your server to open J&K Home for the first time."); }
       catch { setError("Connect to your server and try again."); }
     } finally { setLoading(false); }
   };
   useEffect(() => {
     void load();
     const expired = () => { setUser(null); setSetup(false); setError("Your session expired. Sign in again to sync saved changes."); };
-    window.addEventListener("home-planner:auth-required", expired);
-    return () => window.removeEventListener("home-planner:auth-required", expired);
+    window.addEventListener("jk-home:auth-required", expired);
+    return () => window.removeEventListener("jk-home:auth-required", expired);
   }, []);
   const signOut = async () => {
     try {
       const response = await fetch("/api/logout", {method: "POST"});
       if (!response.ok) throw new Error("Sign out failed.");
-      if (user) localStorage.removeItem(`home-planner-household-v1:${user.id}`);
-      localStorage.removeItem(PROFILE); localStorage.removeItem("neateat-household-profile"); if (user) localStorage.removeItem(`neateat-household-v1:${user.id}`); setUser(null); location.hash = "";
-    } catch { alert("Connect to Home Planner before signing out."); }
+      if (user) localStorage.removeItem(`jk-home-household-v1:${user.id}`);
+      localStorage.removeItem(PROFILE); localStorage.removeItem("home-planner-household-profile"); if (user) localStorage.removeItem(`home-planner-household-v1:${user.id}`); localStorage.removeItem("neateat-household-profile"); if (user) localStorage.removeItem(`neateat-household-v1:${user.id}`); setUser(null); location.hash = "";
+    } catch { alert("Connect to J&K Home before signing out."); }
   };
   if (loading) return <div className="kitchen-workspace"><div className="auth-page"><div className="auth-card"><Leaf size={32}/><h1>Loading…</h1></div></div></div>;
   if (user) return <HomeWorkspace key={user.accountId} user={user} onSignOut={() => void signOut()}/>;
   return <div className="kitchen-workspace"><div className="auth-page"><main className="auth-card">
-    <span className="brand-mark"><Leaf size={28}/></span><span className="eyebrow">Home Planner</span>
+    <span className="brand-mark"><Leaf size={28}/></span><span className="eyebrow">J&K Home</span>
     <h1>{setup ? "Create owner account" : "Sign in"}</h1>
     <p>{setup ? "Use the setup code from the container log and choose a unique password." : "Sign in to your calendar, meals, tasks and shopping list."}</p>
     {error && <p className="form-error" role="alert">{error}</p>}

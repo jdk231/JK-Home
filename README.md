@@ -1,4 +1,4 @@
-# Home Planner
+# J&K Home
 
 A separate combined version of [Calendar App](https://github.com/jdk231/CalendarApp) and [Meal Plan App](https://github.com/jdk231/Meal-Plan), hosted in one Docker container on Unraid.
 

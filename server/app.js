@@ -58,7 +58,7 @@ export function createApp(store, options = {}) {
   app.get('/api/health', (_req, res) => { store.db.prepare('SELECT 1').get(); res.json({ status: 'ok' }); });
   app.get('/api/auth', (req, res) => res.json({ required: true, authenticated: !!authorized(req) }));
   app.post('/api/login', (req, res) => {
-    if (options.authorize) return res.status(404).json({ error: 'Sign in through Home Planner.' });
+    if (options.authorize) return res.status(404).json({ error: 'Sign in through J&K Home.' });
     const key = req.socket.remoteAddress;
     const attempt = attempts.get(key) || { count: 0, reset: Date.now() + 60000 };
     if (attempt.reset < Date.now()) { attempt.count = 0; attempt.reset = Date.now() + 60000; }

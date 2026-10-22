@@ -6,7 +6,7 @@ await viteBuild();
 const html=readFileSync('dist/client/index.html','utf8');
 const assets=[...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^\"]+)"/g)].map(match=>match[1]))];
 const release=createHash('sha256').update(assets.join('\n')).digest('hex').slice(0,12);
-writeFileSync('dist/client/sw.js',readFileSync('public/sw.js','utf8').replace('"home-planner-household-shell-v1"',JSON.stringify(`home-planner-household-shell-${release}`)).replace('const BUILD_ASSETS=[];',`const BUILD_ASSETS=${JSON.stringify(assets)};`));
+writeFileSync('dist/client/sw.js',readFileSync('public/sw.js','utf8').replace('"jk-home-household-shell-v1"',JSON.stringify(`jk-home-household-shell-${release}`)).replace('const BUILD_ASSETS=[];',`const BUILD_ASSETS=${JSON.stringify(assets)};`));
 await build({entryPoints:['server/main.ts','kitchen/server/admin.ts','server/calendar-worker.js'],outdir:'dist/server',outbase:'.',bundle:true,packages:'external',platform:'node',target:'node24',format:'esm'});
 for(const name of ['main','calendar-worker'])copyFileSync(`dist/server/server/${name}.js`,`dist/server/${name}.js`);
 copyFileSync('dist/server/kitchen/server/admin.js','dist/server/admin.js');

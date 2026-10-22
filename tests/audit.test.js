@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { auditLock } from '../scripts/audit.mjs';
-const lock={packages:{'':{name:'home-planner',version:'1.0.0'},'node_modules/example':{version:'1.2.3'},'node_modules/outer/node_modules/@scope/inner':{version:'2.0.0'}}};
+const lock={packages:{'':{name:'jk-home',version:'1.0.0'},'node_modules/example':{version:'1.2.3'},'node_modules/outer/node_modules/@scope/inner':{version:'2.0.0'}}};
 test('advisory scan covers exact nested/scoped versions and preserves npm findings',async()=>{
   const result=await auditLock(lock,async(url,body)=>{
     assert.match(url,/registry\.npmjs\.org/);assert.deepEqual(body,{'example':['1.2.3'],'@scope/inner':['2.0.0']});

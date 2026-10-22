@@ -1,7 +1,7 @@
-const CACHE="home-planner-household-shell-v1";
+const CACHE="jk-home-household-shell-v1";
 const BUILD_ASSETS=[];
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(["/","/offline.html","/icon.svg","/manifest.webmanifest",...BUILD_ASSETS])));self.skipWaiting();});
-self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith("home-planner-")||k.startsWith("neateat-"))&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
+self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>(k.startsWith("jk-home-")||k.startsWith("home-planner-")||k.startsWith("neateat-"))&&k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
 self.addEventListener("fetch",event=>{
  const url=new URL(event.request.url);
  if(event.request.method!=="GET"||url.origin!==location.origin||url.pathname.startsWith("/api/"))return;

@@ -18,7 +18,7 @@ export async function verifyPassword(password: string, saved: string) {
   const derived = await scryptAsync(password, salt, 64) as Buffer, expected = Buffer.from(hash, "hex");
   return derived.length === expected.length && timingSafeEqual(derived, expected);
 }
-export const cookieName = (config: Config) => config.secure ? "__Host-home-planner" : "home-planner-dev";
+export const cookieName = (config: Config) => config.secure ? "__Host-jk-home" : "jk-home-dev";
 export function sessionToken(request: IncomingMessage, config: Config) {
   return (request.headers.cookie || "").split(";").map(c => c.trim()).find(c => c.startsWith(`${cookieName(config)}=`))?.slice(cookieName(config).length + 1) || "";
 }

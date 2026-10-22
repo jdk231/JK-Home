@@ -33,7 +33,7 @@ export function createApp(config: Config, store = new Store(config.dataDir), cal
           if (!["GET", "HEAD", "POST", "PUT", "DELETE"].includes(method)) throw new HttpError(405, "Method not allowed.");
           if (!["GET", "HEAD"].includes(method)) checkOrigin(request, config);
           const account = store.session(sessionToken(request, config));
-          if (!account) throw new HttpError(401, "Sign in to Home Planner.");
+          if (!account) throw new HttpError(401, "Sign in to J&K Home.");
           limits.take(`requests:${account.id}`, 600, 60_000);
           request.url = `/api${url.pathname.slice("/api/calendar".length)}${url.search}`;
           calendar(request, response); return;
@@ -94,7 +94,7 @@ export function createApp(config: Config, store = new Store(config.dataDir), cal
         }
         if (url.pathname === "/api/backup" && method === "GET") {
           response.setHeader("Content-Disposition", 'attachment; filename="meal-plan-app-kitchen-backup.json"');
-          json(response, {app: "Home Planner", version: 1, exportedAt: new Date().toISOString(), cells: store.readCells()}); return;
+          json(response, {app: "J&K Home", version: 1, exportedAt: new Date().toISOString(), cells: store.readCells()}); return;
         }
         if (url.pathname === "/api/import" && method === "POST") {
           limits.take(`imports:${user.id}`, 20, 60_000);

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-image=${1:-home-planner:local}
-container="home-planner-ci-${GITHUB_RUN_ID:-$$}-${RANDOM}"
+image=${1:-jk-home:local}
+container="jk-home-ci-${GITHUB_RUN_ID:-$$}-${RANDOM}"
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 
 # Match the Unraid runtime user and filesystem restrictions. No host ports,
@@ -31,7 +31,7 @@ for attempt in $(seq 1 30); do
     const page = await get("/");
     assert.equal(page.status, 200);
     const html = await page.text();
-    assert.match(html, /<title>Home Planner<\/title>/);
+    assert.match(html, /<title>J&amp;K Home<\/title>/);
     assert.match(html, /\/assets\/[^" ]+\.js/);
     const worker = await get("/sw.js");
     assert.equal(worker.status, 200);

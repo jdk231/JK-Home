@@ -70,7 +70,7 @@ export class Store {
     const folder = path.join(this.directory, "backups");
     mkdirSync(folder, {recursive: true, mode: 0o700});
     const name = `kitchen-${now.toISOString().slice(0, 10)}.json`, target = path.join(folder, name);
-    writeFileSync(`${target}.tmp`, JSON.stringify({app: "Home Planner", version: 1, exportedAt: now.toISOString(), cells: this.readCells()}), {mode: 0o600});
+    writeFileSync(`${target}.tmp`, JSON.stringify({app: "J&K Home", version: 1, exportedAt: now.toISOString(), cells: this.readCells()}), {mode: 0o600});
     renameSync(`${target}.tmp`, target);
     const files = readdirSync(folder).filter(f => /^kitchen-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse();
     for (const old of files.slice(30)) unlinkSync(path.join(folder, old));

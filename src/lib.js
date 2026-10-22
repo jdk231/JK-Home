@@ -4,7 +4,7 @@ export const PALETTE = { sage: '#5c8873', peach: '#c78257', lavender: '#9080b5',
 export async function api(url, options = {}) {
   const response = await fetch(`/api/calendar${url}`, { ...options, headers: { 'Content-Type': 'application/json', ...options.headers } });
   const data = await response.json();
-  if (response.status === 401) window.dispatchEvent(new Event('home-planner:auth-required'));
+  if (response.status === 401) window.dispatchEvent(new Event('jk-home:auth-required'));
   if (!response.ok) { const error = new Error(data.error || 'Something went wrong. Please try again.'); error.status = response.status; throw error; }
   return data;
 }
