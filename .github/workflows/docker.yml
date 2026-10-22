@@ -22,8 +22,8 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --no-fund
-      - run: npm audit --audit-level=low
+      - run: npm ci --no-audit --no-fund
+      - run: npm run audit
       - run: npm run verify
       - name: Validate Compose
         env:

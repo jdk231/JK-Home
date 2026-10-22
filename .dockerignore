@@ -22,6 +22,7 @@
 !kitchen/server/**
 !kitchen/tests/**
 !scripts/build.mjs
+!scripts/audit.mjs
 !scripts/
 !scripts/test.mjs
 !tests/**
