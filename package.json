@@ -19,19 +19,19 @@
   "dependencies": {
     "@fontsource/inter": "^5.2.0",
     "express": "^5.1.0",
-    "lucide-react": "1.31.0",
+    "lucide-react": "1.59.0",
     "luxon": "^3.7.0",
-    "node-ical": "^0.25.0",
-    "react": "19.2.6",
-    "react-dom": "19.2.6",
+    "node-ical": "^0.27.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "zod": "3.25.76"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "6.0.2",
+    "@vitejs/plugin-react": "6.1.2",
     "vite": "8.3.4",
     "@types/node": "24.12.0",
-    "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "typescript": "5.9.3"
   }
