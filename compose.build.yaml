@@ -1,27 +1,5 @@
-# Optional local source build. Normal Unraid installs use compose.yaml instead.
+# Apply after compose.yaml: docker compose -f compose.yaml -f compose.build.yaml up -d --build
 services:
-  calendar-app:
+  home-planner:
     build: .
-    image: calendar-app:local
-    container_name: calendar-app
-    init: true
-    restart: unless-stopped
-    ports:
-      - "${CALENDAR_APP_PORT:-3080}:3000"
-    environment:
-      TZ: ${TZ:-America/Chicago}
-      PUID: ${PUID:-99}
-      PGID: ${PGID:-100}
-      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in your private .env file (at least 12 characters)}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
-    volumes:
-      - "${CALENDAR_APP_DATA_DIR:-/mnt/user/appdata/calendar-app}:/data"
-    stop_grace_period: 15s
-    labels:
-      net.unraid.docker.managed: composeman
-      net.unraid.docker.webui: "http://[IP]:[PORT:3000]/"
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+    image: home-planner:local

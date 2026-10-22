@@ -1,25 +1,24 @@
-FROM node:24-alpine AS build
+FROM node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY index.html vite.config.js ./
+COPY package*.json ./
+RUN npm ci --no-fund && npm audit --audit-level=low
+COPY index.html vite.config.js tsconfig.json ./
 COPY public ./public
 COPY src ./src
-RUN npm run build
-
-FROM node:24-alpine AS runtime
-RUN apk add --no-cache su-exec tzdata
-WORKDIR /app
-ENV NODE_ENV=production PORT=3000 DATA_DIR=/data TZ=America/Chicago PUID=99 PGID=100
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY server ./server
+COPY kitchen ./kitchen
+COPY scripts ./scripts
+COPY tests ./tests
+RUN npm run verify
+
+FROM node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5
+WORKDIR /app
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/data TZ=America/Chicago
+COPY package*.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force && mkdir /data && chown node:node /data
 COPY --from=build /app/dist ./dist
-COPY docker-entrypoint.sh ./docker-entrypoint.sh
-RUN sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh && mkdir /data
+USER node
 VOLUME /data
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-ENTRYPOINT ["/app/docker-entrypoint.sh"]
-CMD ["node", "server/index.js"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node","dist/server/main.js"]

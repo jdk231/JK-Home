@@ -65,11 +65,11 @@ export function CalendarForm({ calendar, onClose, onSaved }) {
       {!calendar && ['apple', 'google'].includes(kind) && <label><span><Link size={14} /> Subscription link</span><input type="text" inputMode="url" autoComplete="off" spellCheck="false" required value={url} onChange={e => setUrl(e.target.value)} placeholder={kind === 'apple' ? 'webcal://p…icloud.com/…' : 'https://calendar.google.com/calendar/ical/…'} /></label>}
       {!calendar && kind === 'ics' && <label className="file-field"><Upload size={24} /><strong>{file?.name || 'Choose a calendar file'}</strong><span>.ics format · up to 5 MB · one-time import</span><input aria-label="Calendar .ics file" type="file" accept=".ics,text/calendar" required onChange={e => { const chosen = e.target.files[0]; if (chosen?.size > 5 * 1024 * 1024) { setError('Maximum file size is 5 MB.'); e.target.value = ''; setFile(null); } else { setFile(chosen); setError(''); } }} /></label>}
       <label>Color<ColorPicker value={color} onChange={setColor} /></label>
-      {calendar && <p className="muted small">{calendar.kind === 'local' ? 'Events on this calendar can be edited in Calendar App.' : 'Imported events are read-only. To change the subscription link, remove this calendar and add it again.'}</p>}
+      {calendar && <p className="muted small">{calendar.kind === 'local' ? 'Events on this calendar can be edited in Home Planner.' : 'Imported events are read-only. To change the subscription link, remove this calendar and add it again.'}</p>}
       {calendar?.lastSync && <p className="muted small">Last refreshed {DateTime.fromISO(calendar.lastSync).toRelative()}.</p>}
       <ErrorBox error={calendar?.lastError} />
       <ErrorBox error={error} />
-      {confirmDelete && <div className="error-box"><p>Remove “{calendar.name}” and all its events from Calendar App?</p><button type="button" className="button danger" disabled={busy} onClick={remove}>Yes, remove calendar</button></div>}
+      {confirmDelete && <div className="error-box"><p>Remove “{calendar.name}” and all its events from Home Planner?</p><button type="button" className="button danger" disabled={busy} onClick={remove}>Yes, remove calendar</button></div>}
       <footer className="form-footer">{calendar ? <button type="button" className="text-button danger-text" onClick={() => setConfirmDelete(!confirmDelete)}><Trash2 size={16} />Remove</button> : <span className="privacy-note"><Info size={14} />Stored on your server</span>}<Submit busy={busy}>{calendar ? 'Save changes' : 'Add calendar'}<ArrowRight size={17} /></Submit></footer>
     </form>
   </Modal>;
@@ -130,7 +130,7 @@ export function SettingsForm({ settings, calendars, onClose, onSaved, onEditCale
       <div className="form-row"><label>Week starts on<select value={data.weekStart} onChange={e => change('weekStart', Number(e.target.value))}><option value={1}>Monday</option><option value={0}>Sunday</option></select></label><label>Default view<select value={data.defaultView} onChange={e => change('defaultView', e.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="agenda">Schedule</option></select></label></div>
       <label className="checkbox-label"><input type="checkbox" checked={data.clock24} onChange={e => change('clock24', e.target.checked)} />Use a 24-hour clock</label>
       <div className="settings-calendars"><h3>Your calendars</h3>{calendars.map(c => <button type="button" key={c.id} onClick={() => onEditCalendar(c)}><span className={`dot ${c.color}`} /><span>{c.name}</span><span className="muted small">{c.kind === 'local' ? 'Local' : c.kind === 'ics' ? 'Imported file' : c.kind === 'google' ? 'Google' : 'Apple'}</span><ArrowRight size={16} /></button>)}</div>
-      <a className="text-button export-link" href="/api/export" download><Download size={16} />Export local events (.ics)</a>
+      <a className="text-button export-link" href="/api/calendar/export" download><Download size={16} />Export local events (.ics)</a>
       <ErrorBox error={error} /><footer className="form-footer"><span /><Submit busy={busy}>Save settings</Submit></footer>
     </form>
   </Modal>;

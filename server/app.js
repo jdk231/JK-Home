@@ -25,7 +25,7 @@ export function expandInWorker(text, from, to) {
 
 export function createApp(store, options = {}) {
   const app = express();
-  const { password, cookieSecure } = readAuthConfig({
+  const { password, cookieSecure } = options.authorize ? {} : readAuthConfig({
     APP_PASSWORD: options.password ?? process.env.APP_PASSWORD,
     COOKIE_SECURE: options.cookieSecure ?? process.env.COOKIE_SECURE,
   });
@@ -36,19 +36,21 @@ export function createApp(store, options = {}) {
   process.env.TZ = store.settings().timezone;
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
+    if (options.authorize) return next();
     res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" });
     next();
   });
   app.use(express.json({ limit: '6mb' }));
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (!['GET', 'HEAD'].includes(req.method) && req.headers.origin) {
+    if (!options.authorize && !['GET', 'HEAD'].includes(req.method) && req.headers.origin) {
       let origin; try { origin = new URL(req.headers.origin); } catch { return res.status(403).json({ error: 'Invalid request origin.' }); }
       if (origin.host !== req.headers.host) return res.status(403).json({ error: 'Request must come from this calendar.' });
     }
     next();
   });
   const authorized = req => {
+    if (options.authorize) return options.authorize(req);
     const token = req.headers.cookie?.split(';').map(c => c.trim()).find(c => c.startsWith(`${sessionCookie}=`))?.slice(sessionCookie.length + 1);
     const expires = sessions.get(token);
     return expires && expires > Date.now();
@@ -56,6 +58,7 @@ export function createApp(store, options = {}) {
   app.get('/api/health', (_req, res) => { store.db.prepare('SELECT 1').get(); res.json({ status: 'ok' }); });
   app.get('/api/auth', (req, res) => res.json({ required: true, authenticated: !!authorized(req) }));
   app.post('/api/login', (req, res) => {
+    if (options.authorize) return res.status(404).json({ error: 'Sign in through Home Planner.' });
     const key = req.socket.remoteAddress;
     const attempt = attempts.get(key) || { count: 0, reset: Date.now() + 60000 };
     if (attempt.reset < Date.now()) { attempt.count = 0; attempt.reset = Date.now() + 60000; }
@@ -195,8 +198,10 @@ export function createApp(store, options = {}) {
   });
   app.delete('/api/items/:id', (req, res) => { store.db.prepare('DELETE FROM items WHERE id=?').run(req.params.id); res.json({ ok: true }); });
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found.' }));
+  if (!options.authorize) {
   app.use(express.static(path.join(root, 'dist'), { index: false, maxAge: '1h' }));
   app.get('/{*splat}', (_req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(root, 'dist', 'index.html')); });
+  }
   app.use((error, _req, res, _next) => {
     const status = error.status || 400;
     res.status(status).json({ error: status === 413 ? 'File is too large. Maximum size is 5 MB.' : (error.code || error.message?.includes('https://')) ? 'Unable to complete the request. Check your calendar link and try again.' : error.message || 'Unable to complete the request.' });

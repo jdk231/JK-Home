@@ -12,3 +12,6 @@ data/
 *.db-*
 *.log
 artifacts/
+.test-build/
+.dev-build/
+.fork-notes

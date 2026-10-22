@@ -1,26 +1,35 @@
-# Compatibility filename for image deployment. compose.yaml is the main file.
+name: home-planner
 services:
-  calendar-app:
-    image: ${CALENDAR_APP_IMAGE:-ghcr.io/jdk231/calendarapp:latest}
-    container_name: calendar-app
+  home-planner:
+    image: ${HOME_PLANNER_IMAGE:-ghcr.io/jdk231/homeplanner:latest}
+    container_name: home-planner
+    user: "99:100"
     init: true
     restart: unless-stopped
     ports:
-      - "${CALENDAR_APP_PORT:-3080}:3000"
+      - "${LAN_BIND_IP:?Set your Unraid private LAN IP}:${APP_PORT:-3081}:3000"
     environment:
+      APP_ORIGIN: ${APP_ORIGIN:?Set the exact address you will use to open Home Planner}
+      ALLOW_INSECURE_HTTP: ${ALLOW_INSECURE_HTTP:-false}
       TZ: ${TZ:-America/Chicago}
-      PUID: ${PUID:-99}
-      PGID: ${PGID:-100}
-      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in your private .env file (at least 12 characters)}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
     volumes:
-      - "${CALENDAR_APP_DATA_DIR:-/mnt/user/appdata/calendar-app}:/data"
-    stop_grace_period: 15s
-    labels:
-      net.unraid.docker.managed: composeman
-      net.unraid.docker.webui: "http://[IP]:[PORT:3000]/"
+      - "${APPDATA_DIR:-/mnt/user/appdata/home-planner}:/data"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 2
+    stop_grace_period: 20s
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+    labels:
+      net.unraid.docker.managed: composeman
+      net.unraid.docker.webui: "http://[IP]:[PORT:3000]/"

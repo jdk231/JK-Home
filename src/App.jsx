@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
-import { CalendarDays, ListTodo, ShoppingBasket, Settings, Plus, ChevronLeft, ChevronRight, RefreshCw, Maximize, Minimize, Check, Clock3, MapPin, Repeat2, Link, CircleCheck, WifiOff, MoreHorizontal, ArrowRight, Trash2, LoaderCircle, CheckCheck, Menu, X } from 'lucide-react';
+import { CalendarDays, ListTodo, ShoppingBasket, Settings, Plus, ChevronLeft, ChevronRight, RefreshCw, Maximize, Minimize, Check, Clock3, MapPin, Repeat2, Link, CircleCheck, WifiOff, MoreHorizontal, ArrowRight, Trash2, LoaderCircle, CheckCheck, Menu, X, Utensils, BookOpen, Refrigerator, Wallet, LogOut } from 'lucide-react';
 import { api, send, rangeFor, onDay, timeLabel, demoData } from './lib.js';
 import { Modal, CalendarForm, EventForm, SettingsForm, ErrorBox, Submit } from './components.jsx';
 import TimeGrid from './TimeGrid.jsx';
@@ -44,20 +44,21 @@ function ItemBoard({ kind, items, calendars, onChanged, demo, notify }) {
   </div>;
 }
 
-export default function App() {
-  const [auth, setAuth] = useState(null); const [password, setPassword] = useState(''); const [authError, setAuthError] = useState('');
+export default function App({ mealEvents = [], kitchenPanel, openMeal, onSignOut, mealRecipe }) {
+  const [auth, setAuth] = useState({ authenticated: true }); const [password, setPassword] = useState(''); const [authError, setAuthError] = useState('');
   const [state, setState] = useState(null); const [events, setEvents] = useState([]); const [eventErrors, setEventErrors] = useState([]);
   const [networkError, setNetworkError] = useState(''); const [loading, setLoading] = useState(true);
   const [date, setDate] = useState(DateTime.now()); const [landscapeView, setView] = useState('week'); const [page, setPage] = useState('calendar');
   const [portrait, setPortrait] = useState(() => window.matchMedia('(orientation: portrait)').matches);
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { if (mealRecipe) setPage('recipes'); }, [mealRecipe]);
   const view = portrait ? 'day' : landscapeView;
   const [tick, setTick] = useState(0); const [now, setNow] = useState(DateTime.now()); const [hidden, setHidden] = useState([]);
   const [modal, setModal] = useState(null); const [toast, setToast] = useState(''); const [syncing, setSyncing] = useState(false); const [full, setFull] = useState(false);
   const settings = state?.settings || defaults;
   const demo = useMemo(() => demoData(settings), [settings]);
-  const calendars = isDemo ? demo.calendars : state?.calendars || [];
-  const allEvents = isDemo ? demo.events : events;
+  const calendars = [...(isDemo ? demo.calendars : state?.calendars || []), {id: 'planned-meals', name: 'Planned meals', color: 'peach', enabled: true, kind: 'meals'}];
+  const allEvents = [...(isDemo ? demo.events : events), ...mealEvents];
   const tasks = isDemo ? demo.tasks : state?.tasks || [];
   const lists = isDemo ? demo.lists : state?.lists || [];
   const homeNow = now.setZone(settings.timezone);
@@ -78,7 +79,7 @@ export default function App() {
     }
   }, [currentDay, settings.timezone]);
 
-  useEffect(() => { api('/auth').then(setAuth).catch(e => setAuthError(e.message)); }, []);
+
   useEffect(() => {
     const query = window.matchMedia('(orientation: portrait)');
     const changed = event => { setPortrait(event.matches); setMenuOpen(false); };
@@ -120,7 +121,7 @@ export default function App() {
     setSyncing(true);
     try { const result = await send('/sync', 'POST'); refresh(); notify(result.calendars.some(c => c.lastError) ? 'Some calendars could not refresh. See calendar settings for details.' : 'Your calendars are up to date.'); } catch (e) { notify(e.message); } finally { setSyncing(false); }
   }
-  async function openEvent(event) { setModal({ type: 'detail', event }); }
+  async function openEvent(event) { if (event.recipeId) { openMeal(event.recipeId); return; } setModal({ type: 'detail', event }); }
   async function editEvent(event) {
     try { const data = await api(`/events/${event.localId}`); setModal({ type: 'event', event: data }); } catch (e) { notify(e.message); }
   }
@@ -143,16 +144,17 @@ export default function App() {
   return <div className={`app-shell ${menuOpen ? 'menu-expanded' : 'menu-collapsed'} ${portrait ? 'portrait-mode' : ''}`}>
     {menuOpen && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
     <aside className="sidebar" aria-label="Navigation">
-      <div className="sidebar-header"><button className="icon-button menu-toggle" aria-label={menuOpen ? 'Collapse menu' : 'Expand menu'} aria-expanded={menuOpen} aria-controls="calendar-menu" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>{menuOpen && <span className="brand-name">Calendar App</span>}</div>
+      <div className="sidebar-header"><button className="icon-button menu-toggle" aria-label={menuOpen ? 'Collapse menu' : 'Expand menu'} aria-expanded={menuOpen} aria-controls="calendar-menu" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>{menuOpen && <span className="brand-name">Home Planner</span>}</div>
       <nav className="main-nav" aria-label="Main navigation">{[
-        ['calendar', CalendarDays, 'Calendar'], ['tasks', ListTodo, 'Tasks'], ['lists', ShoppingBasket, 'Shopping list'],
+        ['calendar', CalendarDays, 'Calendar'], ['plan', Utensils, 'Meals'], ['recipes', BookOpen, 'Recipes'], ['tasks', ListTodo, 'Tasks'], ['groceries', ShoppingBasket, 'Shopping list'], ['pantry', Refrigerator, 'Pantry'], ['budget', Wallet, 'Budget'], ['settings', Settings, 'Household settings'],
       ].map(([id, Icon, label]) => <button key={id} aria-label={label} title={label} aria-current={page === id ? 'page' : undefined} className={page === id ? 'active' : ''} onClick={() => { setPage(id); if (portrait) setMenuOpen(false); }}><Icon size={20} strokeWidth={1.7} />{menuOpen && <span>{label}</span>}</button>)}</nav>
       <div className="sidebar-details" id="calendar-menu" hidden={!menuOpen}><div className="calendar-section"><div className="sidebar-label"><span>CALENDARS</span><button className="icon-button" aria-label="Add calendar" onClick={() => guard(() => setModal({ type: 'calendar' }))}><Plus size={17} /></button></div>
-        <div className="calendar-filters">{calendars.map(c => <div className="calendar-filter-row" key={c.id}><button className={`calendar-filter ${hidden.includes(c.id) || !c.enabled ? 'is-hidden' : ''}`} onClick={() => setHidden(h => h.includes(c.id) ? h.filter(id => id !== c.id) : [...h, c.id])} aria-pressed={!hidden.includes(c.id) && c.enabled}><span className={`calendar-check ${c.color}`}>{!hidden.includes(c.id) && c.enabled && <Check size={12} strokeWidth={3} />}</span><span>{c.name}</span></button><button className="calendar-more icon-button" aria-label={`Settings for ${c.name}`} onClick={() => guard(() => setModal({ type: 'calendar', calendar: c }))}><MoreHorizontal size={16} /></button></div>)}</div>
+        <div className="calendar-filters">{calendars.map(c => <div className="calendar-filter-row" key={c.id}><button className={`calendar-filter ${hidden.includes(c.id) || !c.enabled ? 'is-hidden' : ''}`} onClick={() => setHidden(h => h.includes(c.id) ? h.filter(id => id !== c.id) : [...h, c.id])} aria-pressed={!hidden.includes(c.id) && c.enabled}><span className={`calendar-check ${c.color}`}>{!hidden.includes(c.id) && c.enabled && <Check size={12} strokeWidth={3} />}</span><span>{c.name}</span></button><button className="calendar-more icon-button" aria-label={`Settings for ${c.name}`} onClick={() => c.kind === 'meals' ? setPage('plan') : guard(() => setModal({ type: 'calendar', calendar: c }))}><MoreHorizontal size={16} /></button></div>)}</div>
         <button className="connect-link" onClick={() => guard(() => setModal({ type: 'calendar' }))}><Plus size={15} />Connect a calendar</button>
       </div>
       <div className="sidebar-bottom">
-        <button className="sidebar-setting" onClick={() => guard(() => setModal({ type: 'settings' }))}><Settings size={18} /><span>Settings</span></button>
+        <button className="sidebar-setting" onClick={() => guard(() => setModal({ type: 'settings' }))}><Settings size={18} /><span>Calendar settings</span></button>
+        <button className="sidebar-setting" onClick={onSignOut}><LogOut size={18}/><span>Sign out</span></button>
         <button className={`sync-status ${networkError || syncErrors ? 'has-error' : ''}`} onClick={synchronize} disabled={syncing}>{networkError ? <WifiOff size={12} /> : <span className="status-dot" />}<span>{isDemo ? 'Sample data' : networkError ? 'Connection interrupted' : syncErrors ? 'Calendar needs attention' : 'Synced'}</span><RefreshCw size={12} className={syncing ? 'spin' : ''} /></button>
       </div>
       </div>
@@ -161,7 +163,7 @@ export default function App() {
     <main className="main-panel">
       {isDemo && <div className="demo-banner"><span>Sample data</span><a href="/">Exit preview<ArrowRight size={15} /></a></div>}
       {networkError && <div className="connection-banner" role="status"><WifiOff size={16} />Showing the last loaded data. Reconnecting automatically.<button className="text-button" onClick={refresh}>Retry</button></div>}
-      {!state && !isDemo ? <div className="loading-page"><LoaderCircle className="spin" />Loading…{networkError && <button className="button" onClick={refresh}>Retry</button>}</div> : page !== 'calendar' ? <ItemBoard kind={page} items={page === 'tasks' ? tasks : lists} calendars={calendars} onChanged={refresh} demo={isDemo} notify={notify} /> : <>
+      {!state && !isDemo ? <div className="loading-page"><LoaderCircle className="spin" />Loading…{networkError && <button className="button" onClick={refresh}>Retry</button>}</div> : page !== 'calendar' ? page === 'tasks' ? <ItemBoard kind={page} items={tasks} calendars={calendars.filter(c => c.kind !== 'meals')} onChanged={refresh} demo={isDemo} notify={notify} /> : kitchenPanel({page, onNavigate:setPage, homeDay:currentDay}) : <>
         <header className="calendar-toolbar">
           <div className="period"><h1>{homeDate.toFormat(view === 'day' ? 'ccc, LLL d' : 'LLLL yyyy')}</h1><div className="period-controls"><button className="icon-button" aria-label="Previous period" onClick={() => navigate(-1)}><ChevronLeft size={20} /></button><button className="today-button" onClick={() => setDate(DateTime.now().setZone(settings.timezone))}>Today</button><button className="icon-button" aria-label="Next period" onClick={() => navigate(1)}><ChevronRight size={20} /></button></div></div>
           <div className="toolbar-actions"><div className="view-switch" role="group" aria-label="Calendar view">{(portrait ? [['day', 'Day']] : [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['agenda', 'Schedule']]).map(([id, label]) => <button key={id} className={view === id ? 'active' : ''} onClick={() => setView(id)} aria-pressed={view === id}>{label}</button>)}</div><button className="button primary add-event" aria-label="Add event" onClick={() => newEvent()}><Plus size={18} /><span>Add event</span></button><button className="icon-button refresh-button" aria-label="Refresh calendars" title="Refresh calendars" onClick={synchronize} disabled={syncing}><RefreshCw size={18} className={syncing ? 'spin' : ''} /></button><div className="clock" aria-label="Home time">{homeNow.toFormat(settings.clock24 ? 'HH:mm' : 'h:mm')}<span>{settings.clock24 ? '' : homeNow.toFormat('a')}</span></div><button className="icon-button fullscreen-button" aria-label={full ? 'Exit fullscreen' : 'Enter fullscreen'} title={full ? 'Exit fullscreen' : 'Enter fullscreen'} onClick={fullscreen}>{full ? <Minimize size={18} /> : <Maximize size={18} />}</button></div>
@@ -180,8 +182,8 @@ export default function App() {
     </main>
 
     {modal?.type === 'calendar' && <CalendarForm calendar={modal.calendar} onClose={closeModal} onSaved={refresh} />}
-    {modal?.type === 'event' && <EventForm event={modal.event} date={modal.date || homeDate} initialTime={modal.initialTime} calendars={calendars} settings={settings} onClose={closeModal} onSaved={refresh} />}
-    {modal?.type === 'settings' && <SettingsForm settings={settings} calendars={calendars} onClose={closeModal} onSaved={refresh} onEditCalendar={calendar => setModal({ type: 'calendar', calendar })} />}
+    {modal?.type === 'event' && <EventForm event={modal.event} date={modal.date || homeDate} initialTime={modal.initialTime} calendars={calendars.filter(c => c.kind !== 'meals')} settings={settings} onClose={closeModal} onSaved={refresh} />}
+    {modal?.type === 'settings' && <SettingsForm settings={settings} calendars={calendars.filter(c => c.kind !== 'meals')} onClose={closeModal} onSaved={refresh} onEditCalendar={calendar => setModal({ type: 'calendar', calendar })} />}
     {modal?.type === 'detail' && <Modal title={modal.event.title} onClose={closeModal}><div className="event-detail"><span className={`owner-chip ${calendars.find(c => c.id === modal.event.calendarId)?.color || 'sage'}`}>{calendars.find(c => c.id === modal.event.calendarId)?.name}</span><p><CalendarDays size={18} /><span>{modal.event.allDay ? DateTime.fromISO(modal.event.start).toFormat('cccc, LLLL d, yyyy') : DateTime.fromISO(modal.event.start).setZone(settings.timezone).toFormat('cccc, LLLL d, yyyy')}{modal.event.allDay && modal.event.end > DateTime.fromISO(modal.event.start).plus({ days: 1 }).toISODate() && ` – ${DateTime.fromISO(modal.event.end).minus({ days: 1 }).toFormat('LLLL d, yyyy')}`}</span></p><p><Clock3 size={18} /><span>{modal.event.allDay ? 'All day' : `${timeLabel(modal.event, settings)} – ${DateTime.fromISO(modal.event.end).setZone(settings.timezone).toFormat(settings.clock24 ? 'HH:mm' : 'h:mm a')} · ${settings.timezone.replaceAll('_', ' ')}`}</span></p>{modal.event.location && <p><MapPin size={18} /><span>{modal.event.location}</span></p>}{modal.event.recurring && <p><Repeat2 size={18} />Repeating event</p>}{modal.event.notes && <div className="detail-notes">{modal.event.notes}</div>}{modal.event.readOnly ? <div className="help-card"><Link size={16} /><span>{isDemo ? 'This is a sample event.' : 'This event comes from an imported calendar. Edit it in the original calendar; changes appear after the next refresh.'}</span></div> : <button className="button primary" onClick={() => editEvent(modal.event)}>Edit event<ArrowRight size={16} /></button>}{!isDemo && calendars.find(c => c.id === modal.event.calendarId)?.lastError && <div className="error-box">{calendars.find(c => c.id === modal.event.calendarId).lastError}</div>}</div></Modal>}
     {modal?.type === 'day' && <Modal title={modal.day.toFormat('cccc, LLLL d')} onClose={closeModal}><div className="form-body day-modal-events">{modal.events.map(event => <EventCard key={event.id} event={event} calendar={calendars.find(c => c.id === event.calendarId)} settings={settings} onClick={() => openEvent(event)} />)}</div></Modal>}
     {toast && <div className="toast" role="status"><CheckCheck size={17} />{toast}</div>}
