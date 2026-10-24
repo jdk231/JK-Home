@@ -1,41 +1,120 @@
-# J&K Home on Unraid
+# Set up J&K Home on Unraid
 
-Use a new stack named **jk-home**, port **3081**, and `/mnt/user/appdata/jk-home`. Keep Calendar App and Meal Plan App installed while trying this version. Never mount their live data directories into both containers.
+This guide installs J&K Home alongside your existing Calendar App and Meal Plan App.
 
-If you already tried the initial Home Planner build, stop its container and keep its data folder. Set `APPDATA_DIR` to that existing folder when starting J&K Home; do not run both against the same folder. Existing Home Planner meal backups are also accepted.
+**Already cloned the project and seen `Login Succeeded` after Docker login? Start at [Step 4](#4-enter-your-unraid-ip-address).**
 
-## 1. Get the project
+Run the command blocks in the **Unraid terminal**. Use your computer's browser for GitHub and for opening the app. Copy the commands inside the boxes; do not copy a terminal prompt such as `root@Tower:...#`.
 
-The repository and image are private. For GitHub cloning, use your existing authenticated Git setup or an SSH key. Do not put a token in a command URL, Compose file, or repository.
+| What you are setting up | Value |
+| --- | --- |
+| Container / stack name | `jk-home` |
+| App port | `3081` |
+| Downloaded project files | `/mnt/user/appdata/jk-home-project` |
+| Saved calendars, meals and accounts | `/mnt/user/appdata/jk-home` |
+
+The project folder and saved-data folder have different purposes. Keep both.
+
+## 1. Create your GitHub token
+
+Skip this step if you already created a token for this installation.
+
+1. Sign in to GitHub as **jdk231**.
+2. Open [Create a personal access token (classic)](https://github.com/settings/tokens/new).
+3. Enter **Unraid J&K Home** in **Note**.
+4. Choose an expiration, such as **90 days**.
+5. Check **`repo`** to clone the private project and **`read:packages`** to download its Docker image.
+6. Click **Generate token** and save the token privately. GitHub displays it once.
+
+Use this token at the password prompts in Steps 2 and 3. Keep it out of this repository, `.env`, Compose files and screenshots.
+
+The classic `repo` permission gives broad access to your private repositories. This guide uses one token for both downloads. GitHub explains [token permissions](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) and [private container downloads](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
+
+## 2. Download the project
+
+In the Unraid terminal, run:
 
 ```bash
-mkdir -p /mnt/user/appdata/jk-home-project
 git clone https://github.com/jdk231/JK-Home.git /mnt/user/appdata/jk-home-project
-cd /mnt/user/appdata/jk-home-project
-cp .env.example .env
 ```
 
-For a private image, sign in to GHCR interactively with your GitHub username and a classic token with `read:packages` when prompted for the password:
+If prompted, enter:
+
+| Prompt | Enter |
+| --- | --- |
+| Username | `jdk231` |
+| Password | The GitHub token from Step 1 |
+
+Nothing appearing while you paste a password is normal. Press **Enter** after pasting.
+
+**You should see:** a cloning progress message, followed by the terminal prompt.
+
+Open the downloaded folder:
+
+```bash
+cd /mnt/user/appdata/jk-home-project
+```
+
+If Git says the destination folder already exists and is not empty, use the `cd` command above and run `ls compose.yaml .env.example`. If both filenames appear, continue. Keep an existing folder if these files are missing; check its contents before trying another download.
+
+## 3. Sign Docker in to GitHub
+
+Run:
 
 ```bash
 docker login ghcr.io -u jdk231
 ```
 
-## 2. Configure the stack
+At **Password**, paste the same GitHub token and press **Enter**.
 
-Edit `.env` on the server. Change **both** IP addresses to your Unraid LAN address:
+**You should see:** `Login Succeeded`.
+
+Docker may also warn that credentials are stored unencrypted in `/root/.docker/config.json`. That warning can appear alongside a successful login. Keep that file private. [Docker explains credential storage here](https://docs.docker.com/reference/cli/docker/login/#credential-stores).
+
+## 4. Enter your Unraid IP address
+
+Use your server's **numeric home-network IP address**, such as `192.168.1.100`. Use the address for the Unraid server, rather than your computer or tablet.
+
+Run:
+
+```bash
+cd /mnt/user/appdata/jk-home-project
+cp -n .env.example .env
+nano .env
+```
+
+`cp -n` preserves an existing `.env` file. If it reports that `.env` already exists, continue by opening that file in `nano`.
+
+Find these lines. **Replace `192.168.1.100` in BOTH places with your actual Unraid IP.** Keep port `3081` for this installation.
 
 ```dotenv
 LAN_BIND_IP=192.168.1.100
 APP_PORT=3081
 APP_ORIGIN=http://192.168.1.100:3081
 ALLOW_INSECURE_HTTP=true
-APPDATA_DIR=/mnt/user/appdata/jk-home
-TZ=America/Chicago
-JK_HOME_IMAGE=ghcr.io/jdk231/jk-home:latest
 ```
 
-Create a fresh writable data directory. Container user 99/group 100 matches the usual Unraid nobody/users account:
+Leave the other lines unchanged for a first installation. Leave the optional Ollama settings blank until the main app works.
+
+Save and exit Nano:
+
+1. Press **Ctrl+O** to save.
+2. Press **Enter** to confirm the filename.
+3. Press **Ctrl+X** to exit.
+
+Check the configuration:
+
+```bash
+docker compose config --quiet
+```
+
+**You should see:** no error message, followed by the terminal prompt. If you see an error, fix it before continuing.
+
+This configuration uses HTTP on your trusted home network. Passwords and household data are not encrypted in transit. Do not forward port 3081 through your router. [HTTPS and remote-access settings](unraid-maintenance.md#https-and-remote-access) are separate from the initial setup.
+
+## 5. Create the saved-data folder
+
+Run:
 
 ```bash
 mkdir -p /mnt/user/appdata/jk-home
@@ -43,65 +122,97 @@ chown 99:100 /mnt/user/appdata/jk-home
 chmod 700 /mnt/user/appdata/jk-home
 ```
 
-LAN HTTP is an explicit convenience setting: passwords and household data are not encrypted in transit. Use only on a trusted home network. Do not port-forward 3081. For remote access, use a private VPN or HTTPS reverse proxy. For HTTPS set `APP_ORIGIN=https://your-exact-hostname` and `ALLOW_INSECURE_HTTP=false`; the proxy forwards to port 3081. The configured origin must match the address you use in the browser. HTTPS also enables install/offline-shell and camera features.
+**You should see:** the terminal prompt with no error. These commands let the app write its own data folder.
 
-## 3. Optional: copy existing data BEFORE first launch
+Use this separate folder for J&K Home. Keep your original apps' data folders in place.
 
-For a fresh start, skip this section and add calendars/restore a meal JSON backup later. For a full migration, first make backups of both original appdata folders. Stop both original containers so their SQLite files are consistent. Stop J&K Home too if it has been started.
+## 6. Choose whether to bring over your existing data
 
-Copy the following into the **new, empty** `/mnt/user/appdata/jk-home` folder using Unraid's file manager. The examples are filenames, not paths to assume on your server:
+Choose one path **before starting J&K Home for the first time**:
 
-| Original app | Files to copy | Result |
-| --- | --- | --- |
-| Calendar App | `calendar-app.sqlite` plus matching `-wal`/`-shm` files if present | Calendars, private subscription links, events, tasks and old shopping records |
-| Meal Plan App | `kitchen.sqlite` plus matching `-wal`/`-shm` files if present, usually inside its `kitchen/` data mount | Household accounts, recipes, plans, pantry, prices, shopping and budgets |
+| Your choice | Next action |
+| --- | --- |
+| Start with an empty calendar and the included starter recipes | Continue to Step 7. You can connect calendars and restore a meal JSON backup later. |
+| Keep existing calendars, events, tasks, recipes, meal plans and accounts | Follow [Copy your existing data](unraid-migration.md), then return to Step 7. |
 
-Do not overwrite an existing J&K Home database. Copying is a one-time snapshot. The originals can be restarted afterward and keep their own data. Set ownership of the copied files to 99:100 and permissions to owner read/write. Keep these files and backups private: calendar sharing URLs grant access to calendar contents.
+The migration guide copies data into J&K Home and keeps the original apps available. Later meal/task changes in the original apps stay separate from J&K Home.
 
-If you copy `kitchen.sqlite`, sign in with your existing Meal Plan username and password. Calendar App's old shared password is replaced by household accounts. Without a kitchen database, use the first-launch setup code. On first launch, unchecked old Calendar shopping items are added to the current week's shared shopping list; completed items remain in the preserved source database. Item names over 160 characters are shortened, with the full original text retained in their imported record.
+If you already used the earlier **Home Planner** build, see [Keep an existing Home Planner installation](unraid-maintenance.md#keep-an-existing-home-planner-installation) before starting another stack.
 
-An alternative to copying kitchen.sqlite is **Household settings → Restore meal backup**, which accepts J&K Home, Meal Plan App and legacy NeatEat JSON exports. This restores meal records; it does not import accounts, calendars or tasks.
+## 7. Download the image and start the app
 
-## 4. Start
-
-In the Unraid terminal, inside the project folder:
+Download the image:
 
 ```bash
+cd /mnt/user/appdata/jk-home-project
 docker compose pull
-docker compose up -d
-docker compose logs --tail=40 jk-home
 ```
 
-Or create a Compose Manager stack with the repository's `compose.yaml` and your private `.env`. If using the GitHub source path above, run Compose from that directory. Wait for the GitHub image build to complete before pulling a new release.
+Wait for the download to finish. If it reports an error, use [Troubleshooting](unraid-maintenance.md#troubleshooting) before continuing.
 
-Open `http://YOUR_UNRAID_IP:3081`. On a fresh database, enter the **FIRST-TIME SETUP CODE** from the container log, then create the owner account with a unique password of at least 12 characters. Household settings lets the owner add your fiancee's account; both accounts share the same calendar and kitchen.
-
-If GHCR is unavailable, build locally:
+Start the app:
 
 ```bash
-docker compose -f compose.yaml -f compose.build.yaml up -d --build
-```
-
-## 5. Tablet and calendars
-
-Open the same address in Silk on the Fire HD 10 T76N2B. Landscape starts with the saved calendar view; portrait automatically uses a full-height day view. Use the menu button to expand/collapse navigation and the fullscreen button when supported by the browser. The icon rail remains available for meals, recipes, tasks, shopping, pantry and budget.
-
-Connect Google with its private iCal subscription URL. For Apple, enable sharing for the exact iCloud calendar containing the events and paste its `webcal://` link. The app converts it to HTTPS. Keep these links out of GitHub and screenshots. Imported calendars refresh about every 15 minutes and have a manual refresh button. They are read-only; edit provider events in Google/Apple.
-
-Planned meals appear in the all-day row for their date. Open Meals to add/change a meal; its ingredients feed the single Shopping list, adjusted for servings and pantry stock. Use the shopping week arrows to choose another week. Calendar settings controls home timezone and calendar view; Household settings controls meal preferences and accounts.
-
-Optional local photo tools: set `OLLAMA_BASE_URL` to your local Ollama URL, choose a vision model in Household settings, and review extracted results before saving. No cloud AI account is needed.
-
-## Updates, backups and recovery
-
-Back up the entire J&K Home data folder while its container is stopped before updating. Daily backups keep 30 days of meal JSON and SQLite snapshots for both databases; copying backups off the server protects against disk loss. JSON exports cover meal data only. SQLite snapshots include private links, account hashes and sessions, so protect them like the live data.
-
-```bash
-git pull --ff-only
-docker compose pull
 docker compose up -d
 ```
 
-To restore a full backup, stop J&K Home, move the current data folder to a separate recovery location, create a fresh target folder, and restore the paired databases from the same backup date as `kitchen.sqlite` and `calendar-app.sqlite`. Set ownership 99:100 before restarting. Do not leave old WAL/SHM files beside restored databases. Existing Google/iCloud feeds refresh again after startup.
+Check its status:
 
-If login/configuration fails: check the exact `APP_ORIGIN`, file ownership and container logs. Reset a forgotten account password from your private Unraid terminal with `docker compose exec jk-home node dist/server/admin.js reset-password YOUR_USERNAME`; it prints a temporary password. Change it after signing in. Never share the log or password publicly.
+```bash
+docker compose ps
+```
+
+**You should see:** image download progress, a started container named `jk-home`, and a status of **Up**. The health status may initially say **starting**; run `docker compose ps` again after about 30 seconds and look for **healthy**.
+
+If it says **Restarting**, **Exited**, or reports a pull error, use [Troubleshooting](unraid-maintenance.md#troubleshooting) before continuing.
+
+## 8. Open J&K Home and sign in
+
+On your computer or Fire tablet, open:
+
+```text
+http://YOUR_UNRAID_IP:3081
+```
+
+Replace `YOUR_UNRAID_IP` with the same numeric IP you entered in Step 4.
+
+### If you copied the Meal Plan database
+
+Sign in with your existing **Meal Plan App username and password**. Your household accounts were copied with the data.
+
+### If the page says "Create owner account"
+
+Get the app's setup code from the Unraid terminal:
+
+```bash
+cd /mnt/user/appdata/jk-home-project
+docker compose logs --tail=60 jk-home
+```
+
+Find the line beginning:
+
+```text
+FIRST-TIME SETUP CODE:
+```
+
+1. Copy the code after the colon into **Setup code from the container log** on the app page.
+2. Enter your name and choose a username.
+3. Choose an app password with at least **12 characters**.
+4. Click **Create account**.
+
+**The app setup code is different from your GitHub token.** Your GitHub token is for downloads; this setup code creates your first app account. If the container restarts before setup is finished, get its new code from the log.
+
+**You should see:** the calendar and navigation icons after signing in.
+
+## Use the calendar, meals and tablet
+
+- **Calendars:** expand the menu and choose **Connect a calendar**. Select Google or Apple and follow the steps shown in the app. For Apple, share the exact iCloud calendar that contains the events. Keep sharing links private.
+- **Meals and shopping:** add meals in **Meals**. They appear in the calendar's all-day row, and their ingredients populate **Shopping list**, adjusted for servings and pantry stock.
+- **Household accounts:** open **Household settings** while signed in as the owner to add another member's login.
+- **Fire tablet:** open the same app address in Silk. Landscape uses the saved calendar view; turning the tablet upright switches the calendar to a single day. The menu button expands or hides navigation. Fullscreen depends on browser support.
+
+Imported Google/Apple events refresh about every 15 minutes, with a manual refresh button. Edit those events in Google or Apple. Meal edits support saved offline changes; calendar events and tasks require the server. App installation and camera features require HTTPS or localhost.
+
+## After installation
+
+[Updates, backups, troubleshooting and optional settings](unraid-maintenance.md) · [Copy existing data](unraid-migration.md) · [GitHub image builds](github-deployment.md)
