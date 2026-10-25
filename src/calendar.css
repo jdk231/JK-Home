@@ -103,3 +103,45 @@
   .time-calendar { --time-gutter: 46px; }
   .time-day-heading { min-height: 45px; }
 }
+
+
+/* Fit a chosen number of hours to the tablet's available calendar height. */
+.time-calendar { --time-gutter: 68px; }
+.time-window-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 4px 10px; min-height: 54px; flex-shrink: 0; border-bottom: 1px solid var(--line); background: #f6f7ef; }
+.time-zoom { display: flex; flex-direction: row; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.time-zoom select { min-height: 44px; min-width: 110px; padding: 6px 10px; border: 1px solid #cbd7c8; border-radius: 6px; font: inherit; font-size: 16px; background: #fffef9; color: var(--forest-dark); }
+.time-window-navigation { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.time-window-navigation .icon-button { width: 44px; min-width: 44px; min-height: 44px; }
+.time-window-range { min-width: 180px; text-align: center; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.time-now-button { min-width: 54px; font-size: 14px; }
+.time-window-toolbar button:disabled { opacity: .35; cursor: default; }
+.time-scroll { overflow-anchor: none; touch-action: pan-y; }
+.time-zone-label { font-size: 11px; }
+.time-day-heading { min-height: 58px; font-size: 14px; }
+.time-day-heading strong { font-size: 26px; font-weight: 600; }
+.time-day-heading.is-today strong { width: 36px; height: 36px; font-size: 22px; }
+.all-day-row { min-height: 44px; max-height: 160px; }
+.all-day-label { font-size: 12px; }
+.all-day-event { font-size: 14px; min-height: 34px; padding: 6px 8px; }
+.focused-hours .hour-labels { font-size: 14px; color: #506454; }
+.time-calendar .hour-labels > span { transform: none; padding-top: 4px; }
+.focused-hours .timed-event { padding: 5px 7px; gap: 5px; }
+.focused-hours .timed-event strong { font-size: 16px; line-height: 1.25; }
+.focused-hours .timed-event > span { font-size: 12px; line-height: 1.3; }
+.focused-hours.three-day .timed-event strong { font-size: 18px; }
+.focused-hours.single-day .timed-event strong { font-size: 20px; }
+.focused-hours.single-day .timed-event > span { font-size: 14px; }
+.focused-hours .timed-event.is-short { padding: 4px 7px; justify-content: center; }
+.focused-hours .timed-event.is-short strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+.full-day-overview .hour-labels { font-size: 11px; }
+.full-day-overview .timed-event, .full-day-overview .timed-event.is-short { padding: 0 3px; gap: 0; justify-content: center; }
+.full-day-overview .timed-event strong { display: block; white-space: nowrap; font-size: 12px; line-height: 16px; text-overflow: ellipsis; }
+.full-day-overview .timed-event > span { display: none; }
+@media (max-width: 600px) {
+  .time-calendar { --time-gutter: 58px; }
+  .time-window-toolbar { gap: 4px; padding: 4px 6px; }
+  .time-zoom { font-size: 12px; }
+  .time-window-navigation { order: 3; width: 100%; justify-content: space-between; }
+  .time-window-range { min-width: 0; flex: 1; }
+  .time-now-button { margin-left: auto; }
+}

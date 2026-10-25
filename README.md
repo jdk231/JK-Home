@@ -3,7 +3,7 @@
 A separate combined version of [Calendar App](https://github.com/jdk231/CalendarApp) and [Meal Plan App](https://github.com/jdk231/Meal-Plan), hosted in one Docker container on Unraid.
 
 - Google and Apple/iCloud subscription calendars; local events and recurring events.
-- Hourly day/week views, month and schedule views, automatic portrait day view, collapsible icon menu.
+- Hourly day/three-day/week views with saved 3-, 5- or 7-hour zoom and a full-day overview; month and schedule views, automatic portrait day view, collapsible icon menu.
 - Meal planning, recipes, pantry quantities, shopping calculations, budgets and optional local Ollama photo imports.
 - Planned meals appear in the calendar's all-day row. Tap a meal to open its recipe.
 - One household login system, shared data, cream and forest green interface.

@@ -29,6 +29,27 @@ test('overlapping events occupy separate columns and later events regain full wi
   assert.equal(byId.d.columns, 1);
 });
 
+test('three-day view starts on the selected date and includes three local days across DST', () => {
+  const start = DateTime.fromISO('2026-10-31', { zone: day.zoneName });
+  const range = rangeFor(start, 'three-day', 1);
+  assert.equal(range.days, 3);
+  assert.equal(range.from.toISODate(), '2026-10-31');
+  assert.equal(range.to.toISODate(), '2026-11-03');
+  assert.equal(range.to.diff(range.from, 'hours').hours, 73);
+  assert.equal(rangeFor(range.to, 'three-day', 1).from.toISODate(), '2026-11-03');
+});
+
+test('minimum card height keeps visually overlapping short events in separate columns at each zoom', () => {
+  const events = [event('a', '09:00', '09:05'), event('b', '09:20', '09:25'), event('c', '12:00', '12:15')];
+  const zoomed = layoutTimedEvents(events, day, 15);
+  assert.equal(zoomed[0].columns, 1);
+  const overview = layoutTimedEvents(events, day, 60);
+  assert.equal(overview[0].columns, 2);
+  assert.notEqual(overview[0].column, overview[1].column);
+  assert.equal(overview[2].columns, 1);
+  assert.equal(overview[0].event.start, events[0].start);
+});
+
 test('overnight events are clipped at midnight without losing either day', () => {
   const overnight = { id: 'overnight', start: '2026-10-19T23:00:00-05:00', end: '2026-10-20T02:00:00-05:00' };
   const before = layoutTimedEvents([overnight], day.minus({ days: 1 }))[0];

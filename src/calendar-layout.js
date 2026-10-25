@@ -2,7 +2,7 @@ import { DateTime } from 'luxon';
 import { onDay } from './lib.js';
 
 // Position against local clock labels rather than elapsed hours, including DST days.
-export function layoutTimedEvents(events, day) {
+export function layoutTimedEvents(events, day, minimumMinutes = 30) {
   const startOfDay = day.startOf('day');
   const endOfDay = startOfDay.plus({ days: 1 });
   const minutes = time => time.hour * 60 + time.minute + time.second / 60;
@@ -14,7 +14,7 @@ export function layoutTimedEvents(events, day) {
     // Keep short and zero-duration events tappable. A DST rollback can make the
     // end's wall-clock value earlier than the start, so preserve its duration.
     const actualMinutes = Math.max(0, end.diff(start, 'minutes').minutes);
-    const endMinute = Math.min(1440, Math.max(top + 30, bottom < top ? top + actualMinutes : bottom));
+    const endMinute = Math.min(1440, Math.max(top + minimumMinutes, bottom < top ? top + actualMinutes : bottom));
     return { event, startMinute: top, endMinute, column: 0, columns: 1 };
   }).sort((a, b) => a.startMinute - b.startMinute || b.endMinute - a.endMinute || a.event.id.localeCompare(b.event.id));
 
