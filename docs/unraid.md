@@ -211,6 +211,8 @@ FIRST-TIME SETUP CODE:
 - **Household accounts:** open **Household settings** while signed in as the owner to add another member's login.
 - **Fire tablet:** open the same app address in Silk. Landscape uses the saved calendar view; turning the tablet upright switches the calendar to a single day. The menu button expands or hides navigation. Fullscreen depends on browser support.
 
+For an easier-to-read calendar, select **3 days** between Day and Week. **Time zoom** starts at **5 hours**; choose **3 hours**, **7 hours**, or **Full day** from its menu. Scroll the grid or use the earlier/later hour arrows to move through the day. **Now** brings the current time back into view. The device remembers its zoom setting, including when you rotate the tablet. You can save **3 days** as the default in **Calendar settings**.
+
 Imported Google/Apple events refresh about every 15 minutes, with a manual refresh button. Edit those events in Google or Apple. Meal edits support saved offline changes; calendar events and tasks require the server. App installation and camera features require HTTPS or localhost.
 
 ## After installation

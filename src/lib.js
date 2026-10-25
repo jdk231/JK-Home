@@ -12,7 +12,7 @@ export const send = (url, method, body) => api(url, { method, body: body === und
 export function rangeFor(date, view, weekStart) {
   const week = day => day.minus({ days: (day.weekday % 7 - weekStart + 7) % 7 }).startOf('day');
   const from = view === 'month' ? week(date.startOf('month')) : view === 'week' ? week(date) : date.startOf('day');
-  const days = view === 'day' ? 1 : view === 'month' ? 42 : view === 'week' ? 7 : 14;
+  const days = view === 'day' ? 1 : view === 'three-day' ? 3 : view === 'month' ? 42 : view === 'week' ? 7 : 14;
   return { from, to: from.plus({ days }), days };
 }
 export function onDay(event, day) {

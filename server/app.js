@@ -77,7 +77,7 @@ export function createApp(store, options = {}) {
     const input = req.body;
     if (!text(input.household, 60)) fail('Add a name for your home.');
     if (typeof input.timezone !== 'string' || input.timezone.length > 100 || !DateTime.now().setZone(input.timezone).isValid) fail('Enter a valid time zone, such as America/Chicago.');
-    if (![0, 1].includes(input.weekStart) || !['day', 'week', 'month', 'agenda'].includes(input.defaultView)) fail('Choose valid display settings.');
+    if (![0, 1].includes(input.weekStart) || !['day', 'three-day', 'week', 'month', 'agenda'].includes(input.defaultView)) fail('Choose valid display settings.');
     const settings = { household: text(input.household, 60), timezone: input.timezone, weekStart: input.weekStart, clock24: !!input.clock24, defaultView: input.defaultView };
     store.db.prepare('UPDATE settings SET data=? WHERE id=1').run(JSON.stringify(settings));
     process.env.TZ = settings.timezone; cache.clear(); res.json(settings);

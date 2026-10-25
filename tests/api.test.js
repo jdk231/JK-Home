@@ -25,6 +25,8 @@ test('API persists local events, imports ICS, retains feeds on sync failure, and
     const initial = await request('/api/state'); const localId = initial.data.calendars[0].id;
     assert.equal((await request('/api/settings', 'PUT', { ...initial.data.settings, defaultView: 'day' })).status, 200);
     assert.equal((await request('/api/state')).data.settings.defaultView, 'day');
+    assert.equal((await request('/api/settings', 'PUT', { ...initial.data.settings, defaultView: 'three-day' })).status, 200);
+    assert.equal((await request('/api/state')).data.settings.defaultView, 'three-day');
     const created = await request('/api/events', 'POST', { title: 'Family dinner', calendarId: localId, start: '2026-10-19T18:00', end: '2026-10-19T19:00', repeat: 'none', allDay: false });
     assert.equal(created.status, 201);
     const imported = await request('/api/calendars', 'POST', { name: 'Google', color: 'blue', kind: 'google', url: 'https://example.com/private.ics' });
@@ -46,6 +48,7 @@ test('API persists local events, imports ICS, retains feeds on sync failure, and
     await new Promise(resolve => server.close(resolve)); store.close(); store = openStore(directory);
     assert.equal(store.localEvents().length, 1); assert.equal(store.items('task')[0].done, true);
     assert.equal(store.calendars().length, 2);
+    assert.equal(store.settings().defaultView, 'three-day');
   } finally {
     await new Promise(resolve => server.close(resolve)); store.close(); rmSync(directory, { recursive: true, force: true });
   }
