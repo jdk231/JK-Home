@@ -4,6 +4,7 @@ import { CalendarDays, ListTodo, ShoppingBasket, Settings, Plus, ChevronLeft, Ch
 import { api, send, rangeFor, onDay, timeLabel, demoData } from './lib.js';
 import { Modal, CalendarForm, EventForm, SettingsForm, ErrorBox, Submit } from './components.jsx';
 import TimeGrid from './TimeGrid.jsx';
+import { createCalendarSwipeHandlers } from './calendar-swipe.js';
 
 const defaults = { household: 'Our home', timezone: 'America/Chicago', clock24: false, weekStart: 1, defaultView: 'week' };
 const isDemo = new URLSearchParams(window.location.search).get('demo') === '1';
@@ -134,7 +135,8 @@ export default function App({ mealEvents = [], kitchenPanel, openMeal, onSignOut
       } else notify('Use your browser’s fullscreen or kiosk mode on this device.');
     } catch { notify('Fullscreen is unavailable. Use your browser’s kiosk setting.'); }
   }
-  const navigate = direction => setDate(d => d.plus(view === 'month' ? { months: direction } : { days: direction * range.days }));
+  const navigate = useCallback(direction => setDate(d => d.plus(view === 'month' ? { months: direction } : { days: direction * range.days })), [view, range.days]);
+  const swipeHandlers = useMemo(() => createCalendarSwipeHandlers(navigate), [navigate]);
   const selectDay = day => { setDate(day); if (!portrait) setView('day'); };
   const newEvent = (day, initialTime = false) => guard(() => setModal({ type: 'event', date: day || homeDate, initialTime }));
   const syncErrors = calendars.filter(c => c.lastError).length + eventErrors.length;
@@ -171,6 +173,7 @@ export default function App({ mealEvents = [], kitchenPanel, openMeal, onSignOut
         {hidden.length > 0 && <div className="filter-status"><button className="text-button" onClick={() => setHidden([])}>{hidden.length} calendar{hidden.length > 1 ? 's' : ''} hidden · Show all</button></div>}
         {!allEvents.length && !loading && !isDemo && calendars.every(c => c.kind === 'local') && <div className="onboarding"><p>Connect a calendar or add an event.</p><button className="button" onClick={() => setModal({ type: 'calendar' })}>Connect calendar</button></div>}
         {!!eventErrors.length && <div className="connection-banner" role="status"><InfoIcon />Some calendar events could not be loaded.<button className="text-button" onClick={synchronize}>Refresh calendars</button></div>}
+        <div className="calendar-swipe-surface" {...swipeHandlers}>
         {['day', 'three-day', 'week'].includes(view) ? <TimeGrid from={range.from} days={range.days} events={visibleEvents} calendars={calendars} settings={settings} now={homeNow} onOpen={openEvent} onAdd={day => newEvent(day, true)} onSelectDay={selectDay} /> : view === 'month' ? <div className="month-view"><div className="month-weekdays">{Array.from({ length: 7 }, (_, i) => <span key={i}>{range.from.plus({ days: i }).toFormat('ccc')}</span>)}</div><div className="month-grid">{Array.from({ length: 42 }, (_, i) => {
           const day = range.from.plus({ days: i }); const current = day.hasSame(homeNow, 'day'); const dayEvents = visibleEvents.filter(e => onDay(e, day));
           return <section key={day.toISODate()} className={`month-day ${day.month !== homeDate.month ? 'outside' : ''} ${current ? 'is-today' : ''}`}><button className="month-date" aria-label={`Add event on ${day.toFormat('LLLL d')}`} onClick={() => newEvent(day)}>{day.day}</button><div className="month-events">{dayEvents.slice(0, 3).map(event => <EventCard compact key={event.id} event={event} calendar={calendars.find(c => c.id === event.calendarId)} settings={settings} onClick={() => openEvent(event)} />)}{dayEvents.length > 3 && <button className="more-events" onClick={() => setModal({ type: 'day', day, events: dayEvents })}>+{dayEvents.length - 3} more</button>}</div></section>;
@@ -178,6 +181,7 @@ export default function App({ mealEvents = [], kitchenPanel, openMeal, onSignOut
           const day = range.from.plus({ days: i }); const dayEvents = visibleEvents.filter(e => onDay(e, day));
           return <section className={`agenda-day ${day.hasSame(homeNow, 'day') ? 'is-today' : ''}`} key={i}><button className="agenda-date" aria-label={`Show ${day.toFormat('LLLL d')} in Day view`} onClick={() => selectDay(day)}><span>{day.toFormat('ccc')}</span><strong>{day.day}</strong><small>{day.toFormat('LLL')}</small></button><div className="agenda-events">{dayEvents.length ? dayEvents.map(event => <button className="agenda-event" key={event.id} onClick={() => openEvent(event)}><span className={`dot ${calendars.find(c => c.id === event.calendarId)?.color || 'sage'}`} /><span className="agenda-time">{timeLabel(event, settings)}</span><span className="agenda-title">{event.title}<small>{event.location}</small></span><span className="agenda-calendar">{calendars.find(c => c.id === event.calendarId)?.name}</span><ChevronRight size={16} /></button>) : <span className="agenda-empty">No events</span>}</div></section>;
         })}</div>}
+        </div>
       </>}
     </main>
 
