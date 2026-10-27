@@ -91,7 +91,7 @@ export default function TimeGrid({ from, days, events, calendars, settings, now,
   const rangeLabel = fullDay ? 'All 24 hours' : `${clockLabel(rangeStart, settings.clock24)} – ${clockLabel(Math.min(24, rangeStart + visibleHours), settings.clock24)}`;
 
   return <div className={`time-calendar ${days === 1 ? 'single-day' : days === 3 ? 'three-day' : ''} ${fullDay ? 'full-day-overview' : 'focused-hours'}`} style={{ '--day-count': days, '--hour-height': `${hourHeight}px`, '--scrollbar-width': `${scrollbarWidth}px` }} aria-label={days === 1 ? 'Day calendar' : days === 3 ? 'Three-day calendar' : 'Week calendar'}>
-    <div className="time-window-toolbar">
+    <div className="time-window-toolbar" data-no-calendar-swipe>
       <label className="time-zoom"><span>Time zoom</span><select aria-label="Hours visible" value={visibleHours} onChange={event => setVisibleHours(Number(event.target.value))}>
         {zoomOptions.map(value => <option value={value} key={value}>{value === 24 ? 'Full day' : `${value} hours`}</option>)}
       </select></label>
