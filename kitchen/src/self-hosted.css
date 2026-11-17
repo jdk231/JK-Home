@@ -1,3 +1,16 @@
 .auth-page{min-height:100dvh;display:grid;place-items:center;padding:32px 18px;background:radial-gradient(ellipse at 20% 10%,#eaf0df,transparent 65%),var(--paper)}.auth-card{width:min(100%,450px);padding:38px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 70px #294d2410}.auth-card>.brand-mark{margin-bottom:24px}.auth-card>.eyebrow{font-size:9px}.auth-card h1{font-size:34px;margin:14px 0 20px}.auth-card>p{font-size:13px;line-height:1.8;color:#7c857a}.auth-form{margin:28px 0 20px}.auth-form>.button{width:100%;font-size:13px;min-height:46px}.auth-card .field>input{font-size:16px;min-height:46px}.auth-card>.field-help{font-size:11px;margin-top:24px}.household-members{display:grid;margin:18px 0;gap:12px}.household-members>div{display:flex;justify-content:space-between;gap:12px;font-size:12px;border-bottom:1px solid var(--line);padding-bottom:10px}.household-members span{font-size:11px;color:var(--muted)}.settings-subtitle{font-size:12px;margin:24px 0 18px}.settings-panel>.field-help[role=status]{font-size:12px}.auth-card>.form-error{padding:12px;border-radius:8px;background:#fff1e9;font-size:12px;color:var(--danger)}.settings-panel select{max-width:100%}@media(max-width:650px){.auth-card{padding:28px 23px}.auth-card h1{font-size:31px}.household-members>div{flex-direction:column;gap:5px}}
 
 .app-brand-name{font-size:22px;line-height:1.2;letter-spacing:-.5px}.app-brand-name small{letter-spacing:1px}
+
+.meal-with-sides { display:flex; flex-direction:column; gap:6px; align-items:stretch; }
+.meal-with-sides .planned-meal { min-height:74px; flex-shrink:0; }
+.meal-with-sides .add-side { min-height:40px; padding:6px; justify-content:center; }
+.grocery-row .grocery-name { min-width:0; overflow-wrap:anywhere; }
+.grocery-row > .icon-button { flex-shrink:0; }
+
+.grocery-row { grid-template-columns:32px minmax(100px,1fr) 65px 75px 40px; }
+@media(max-width:600px) { .grocery-row { grid-template-columns:32px minmax(90px,1fr) 40px; } .grocery-row .unit-price,.grocery-row .line-total { display:none; } }
+
+.meal-with-sides .meal-info strong { font-size:14px; line-height:1.35; }
+.meal-with-sides .meal-info > span { font-size:12px; line-height:1.4; }
+.meal-with-sides .meal-info small { font-size:12px; }

@@ -13,9 +13,11 @@ export function textToRecipe(text:string): Partial<Recipe> {
   const lines=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean); const title=lines.shift()||"Imported recipe";
   const ingredientStart=lines.findIndex(l=>/^ingredients\s*:?$/i.test(l));
   const stepStart=lines.findIndex(l=>/^(instructions|method|directions|steps)\s*:?$/i.test(l));
-  const ingredients=(ingredientStart>=0?lines.slice(ingredientStart+1,stepStart>=0?stepStart:undefined):stepStart>=0?lines.slice(0,stepStart):lines).map(parseIngredient);
+  const ingredients=(ingredientStart>=0?lines.slice(ingredientStart+1,stepStart>=0?stepStart:undefined):stepStart>=0?lines.slice(0,stepStart):lines).filter(l=>!/^(serves|servings|yield)\s*:?\s*\d+/i.test(l)).map(parseIngredient);
   const steps=stepStart>=0?lines.slice(stepStart+1).map(s=>s.replace(/^\d+[.)]\s*/,"")):[];
-  return {title,ingredients,steps};
+  const yieldLine=lines.find(l=>/^(serves|servings|yield)\s*:?\s*\d+/i.test(l));
+  const servings=yieldLine?Number(yieldLine.match(/\d+/)?.[0]):1;
+  return {title,ingredients,steps,servings:Math.max(1,Math.min(100,servings)),servingsUnknown:!yieldLine};
 }
 export function fromJsonLD(html:string):Partial<Recipe>|null {
   const blocks=Array.from(html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi));
@@ -30,7 +32,9 @@ export function fromJsonLD(html:string):Partial<Recipe>|null {
     let r:any;try{r=find(JSON.parse(block[1]));}catch{continue;}if(!r)continue;
     const steps=(n:any):string[]=>typeof n==="string"?[decode(n)]:Array.isArray(n)?n.flatMap(steps):n?.itemListElement?steps(n.itemListElement):n?.text?[decode(n.text)]:[];
     const duration=String(r.totalTime||r.cookTime||"");const hours=duration.match(/(\d+)H/),minutes=duration.match(/(\d+)M/);
-    return {title:decode(String(r.name||"Imported recipe")),description:decode(String(r.description||"")).slice(0,2000),servings:Math.max(1,Math.min(100,parseInt(String(r.recipeYield))||2)),minutes:Math.max(1,Math.min(1440,Number(hours?.[1]||0)*60+Number(minutes?.[1]||0)||30)),ingredients:(Array.isArray(r.recipeIngredient)?r.recipeIngredient:[]).map((i:string)=>parseIngredient(String(i))),steps:steps(r.recipeInstructions)};
+    const rawYield=Array.isArray(r.recipeYield)?r.recipeYield.find((v:unknown)=>/^\s*\d+(?:\s+servings?)?\s*$/i.test(String(v))):r.recipeYield;
+    const yieldMatch=String(rawYield||"").match(/^\s*(\d+)(?:\s+servings?)?\s*$/i);
+    return {title:decode(String(r.name||"Imported recipe")),description:decode(String(r.description||"")).slice(0,2000),servings:Math.max(1,Math.min(100,Number(yieldMatch?.[1])||1)),servingsUnknown:!yieldMatch,minutes:Math.max(1,Math.min(1440,Number(hours?.[1]||0)*60+Number(minutes?.[1]||0)||30)),ingredients:(Array.isArray(r.recipeIngredient)?r.recipeIngredient:[]).map((i:string)=>parseIngredient(String(i))),steps:steps(r.recipeInstructions)};
   }
   return null;
 }

@@ -61,7 +61,7 @@ export class Store {
   }
   writeCells(cells: Cells) {
     for (const [key, cell] of Object.entries(cells)) {
-      if (!/^(pref|recipe|pantry|slot|checked|grocery|price|expense):/.test(key) || key.length > 240 || !cellValueSchema(key).safeParse(cell.value).success) throw new Error(`Invalid record: ${key}`);
+      if (!/^(pref|recipe|pantry|slot|checked|grocery|shopping|price|expense):/.test(key) || key.length > 240 || !cellValueSchema(key).safeParse(cell.value).success) throw new Error(`Invalid record: ${key}`);
     }
     const upsert = this.db.prepare(`INSERT INTO records(key,value,stamp,actor) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,stamp=excluded.stamp,actor=excluded.actor WHERE excluded.stamp>records.stamp OR (excluded.stamp=records.stamp AND excluded.actor>records.actor)`);
     this.transaction(() => { for (const [key, cell] of Object.entries(cells)) upsert.run(key, JSON.stringify(cell.value), cell.stamp, cell.actor); });
