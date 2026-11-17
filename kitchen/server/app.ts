@@ -11,7 +11,7 @@ import { HttpError } from "./errors";
 import { models, analyzePhoto, photoRequest, modelSupportsVision } from "./ollama";
 import { importPage } from "./importer";
 import type { Cells } from "../lib/model";
-const incoming = z.record(z.string().min(1).max(240).regex(/^(pref|recipe|pantry|slot|checked|grocery|price|expense):/), z.object({value: z.unknown(), stamp: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER), actor: z.string().min(1).max(100)}));
+const incoming = z.record(z.string().min(1).max(240).regex(/^(pref|recipe|pantry|slot|checked|grocery|shopping|price|expense):/), z.object({value: z.unknown(), stamp: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER), actor: z.string().min(1).max(100)}));
 const types: Record<string, string> = {".woff2": "font/woff2", ".woff": "font/woff", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".txt": "text/plain; charset=utf-8", ".json": "application/json"};
 
 export function createApp(config: Config, store = new Store(config.dataDir), calendar?: (request: import("node:http").IncomingMessage, response: import("node:http").ServerResponse) => void) {
