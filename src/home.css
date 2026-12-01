@@ -17,4 +17,8 @@
 .kitchen-workspace .auth-card .field {display:flex;flex-direction:column;gap:8px;margin:16px 0;}
 .kitchen-workspace .auth-card input {padding:12px;border:1px solid var(--line);border-radius:7px;font:inherit;width:100%;}
 .kitchen-workspace .auth-card .primary {background:var(--green);color:#fff;}
+.meal-detail-actions {display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;}
+.meal-detail-actions .button {flex:1 1 170px;}
+.button.danger-outline {background:#fff8f6;border-color:#dfb7ae;color:#9d4639;}
+.button.danger-outline:hover {background:#faeae4;border-color:#cfa095;}
 @media(orientation:portrait){.kitchen-workspace .content{padding:18px 18px 32px}.kitchen-workspace .topbar{padding:0 18px}.kitchen-workspace .recipe-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

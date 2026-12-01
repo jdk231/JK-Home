@@ -45,7 +45,7 @@ function ItemBoard({ kind, items, calendars, onChanged, demo, notify }) {
   </div>;
 }
 
-export default function App({ mealEvents = [], kitchenPanel, openMeal, onSignOut, mealRecipe }) {
+export default function App({ mealEvents = [], kitchenPanel, openMeal, removeMeal, onSignOut, mealRecipe }) {
   const [auth, setAuth] = useState({ authenticated: true }); const [password, setPassword] = useState(''); const [authError, setAuthError] = useState('');
   const [state, setState] = useState(null); const [events, setEvents] = useState([]); const [eventErrors, setEventErrors] = useState([]);
   const [networkError, setNetworkError] = useState(''); const [loading, setLoading] = useState(true);
@@ -122,7 +122,7 @@ export default function App({ mealEvents = [], kitchenPanel, openMeal, onSignOut
     setSyncing(true);
     try { const result = await send('/sync', 'POST'); refresh(); notify(result.calendars.some(c => c.lastError) ? 'Some calendars could not refresh. See calendar settings for details.' : 'Your calendars are up to date.'); } catch (e) { notify(e.message); } finally { setSyncing(false); }
   }
-  async function openEvent(event) { if (event.recipeId) { openMeal(event.recipeId); return; } setModal({ type: 'detail', event }); }
+  async function openEvent(event) { setModal({ type: 'detail', event }); }
   async function editEvent(event) {
     try { const data = await api(`/events/${event.localId}`); setModal({ type: 'event', event: data }); } catch (e) { notify(e.message); }
   }
@@ -188,7 +188,25 @@ export default function App({ mealEvents = [], kitchenPanel, openMeal, onSignOut
     {modal?.type === 'calendar' && <CalendarForm calendar={modal.calendar} onClose={closeModal} onSaved={refresh} />}
     {modal?.type === 'event' && <EventForm event={modal.event} date={modal.date || homeDate} initialTime={modal.initialTime} calendars={calendars.filter(c => c.kind !== 'meals')} settings={settings} onClose={closeModal} onSaved={refresh} />}
     {modal?.type === 'settings' && <SettingsForm settings={settings} calendars={calendars.filter(c => c.kind !== 'meals')} onClose={closeModal} onSaved={refresh} onEditCalendar={calendar => setModal({ type: 'calendar', calendar })} />}
-    {modal?.type === 'detail' && <Modal title={modal.event.title} onClose={closeModal}><div className="event-detail"><span className={`owner-chip ${calendars.find(c => c.id === modal.event.calendarId)?.color || 'sage'}`}>{calendars.find(c => c.id === modal.event.calendarId)?.name}</span><p><CalendarDays size={18} /><span>{modal.event.allDay ? DateTime.fromISO(modal.event.start).toFormat('cccc, LLLL d, yyyy') : DateTime.fromISO(modal.event.start).setZone(settings.timezone).toFormat('cccc, LLLL d, yyyy')}{modal.event.allDay && modal.event.end > DateTime.fromISO(modal.event.start).plus({ days: 1 }).toISODate() && ` – ${DateTime.fromISO(modal.event.end).minus({ days: 1 }).toFormat('LLLL d, yyyy')}`}</span></p><p><Clock3 size={18} /><span>{modal.event.allDay ? 'All day' : `${timeLabel(modal.event, settings)} – ${DateTime.fromISO(modal.event.end).setZone(settings.timezone).toFormat(settings.clock24 ? 'HH:mm' : 'h:mm a')} · ${settings.timezone.replaceAll('_', ' ')}`}</span></p>{modal.event.location && <p><MapPin size={18} /><span>{modal.event.location}</span></p>}{modal.event.recurring && <p><Repeat2 size={18} />Repeating event</p>}{modal.event.notes && <div className="detail-notes">{modal.event.notes}</div>}{modal.event.readOnly ? <div className="help-card"><Link size={16} /><span>{isDemo ? 'This is a sample event.' : 'This event comes from an imported calendar. Edit it in the original calendar; changes appear after the next refresh.'}</span></div> : <button className="button primary" onClick={() => editEvent(modal.event)}>Edit event<ArrowRight size={16} /></button>}{!isDemo && calendars.find(c => c.id === modal.event.calendarId)?.lastError && <div className="error-box">{calendars.find(c => c.id === modal.event.calendarId).lastError}</div>}</div></Modal>}
+    {modal?.type === 'detail' && <Modal title={modal.event.title} onClose={closeModal}><div className="event-detail">
+      <span className={`owner-chip ${calendars.find(c => c.id === modal.event.calendarId)?.color || 'sage'}`}>{calendars.find(c => c.id === modal.event.calendarId)?.name}</span>
+      <p><CalendarDays size={18} /><span>{modal.event.allDay ? DateTime.fromISO(modal.event.start).toFormat('cccc, LLLL d, yyyy') : DateTime.fromISO(modal.event.start).setZone(settings.timezone).toFormat('cccc, LLLL d, yyyy')}{modal.event.allDay && modal.event.end > DateTime.fromISO(modal.event.start).plus({ days: 1 }).toISODate() && ` – ${DateTime.fromISO(modal.event.end).minus({ days: 1 }).toFormat('LLLL d, yyyy')}`}</span></p>
+      {modal.event.recipeId ? <>
+        <p><Utensils size={18} /><span>{modal.event.meal}{modal.event.isSide ? ' side' : ''}{modal.event.servings ? ` · ${modal.event.servings} ${modal.event.servingsUnknown ? (modal.event.servings === 1 ? 'batch' : 'batches') : (modal.event.servings === 1 ? 'serving' : 'servings')}` : ''}{modal.event.cooked ? ' · Cooked' : ''}</span></p>
+        <div className="help-card"><Utensils size={16} /><span>Removing a meal here takes it off your meal plan and calendar. Your recipe stays saved in Recipes.</span></div>
+        <div className="meal-detail-actions">
+          <button className="button primary" onClick={() => { const ev = modal.event; closeModal(); openMeal?.(ev.recipeId, ev.mealTarget); }}><BookOpen size={16} />Open recipe</button>
+          {removeMeal && modal.event.slotKey && <button className="button secondary danger-outline" onClick={() => { const ev = modal.event; removeMeal(ev.slotKey); closeModal(); notify(`Removed ${ev.recipeTitle || ev.title} from your meal plan. Recipe kept in Recipes.`); }}><X size={16} />Remove from meal plan</button>}
+        </div>
+      </> : <>
+        <p><Clock3 size={18} /><span>{modal.event.allDay ? 'All day' : `${timeLabel(modal.event, settings)} – ${DateTime.fromISO(modal.event.end).setZone(settings.timezone).toFormat(settings.clock24 ? 'HH:mm' : 'h:mm a')} · ${settings.timezone.replaceAll('_', ' ')}`}</span></p>
+        {modal.event.location && <p><MapPin size={18} /><span>{modal.event.location}</span></p>}
+        {modal.event.recurring && <p><Repeat2 size={18} />Repeating event</p>}
+        {modal.event.notes && <div className="detail-notes">{modal.event.notes}</div>}
+        {modal.event.readOnly ? <div className="help-card"><Link size={16} /><span>{isDemo ? 'This is a sample event.' : 'This event comes from an imported calendar. Edit it in the original calendar; changes appear after the next refresh.'}</span></div> : <button className="button primary" onClick={() => editEvent(modal.event)}>Edit event<ArrowRight size={16} /></button>}
+        {!isDemo && calendars.find(c => c.id === modal.event.calendarId)?.lastError && <div className="error-box">{calendars.find(c => c.id === modal.event.calendarId).lastError}</div>}
+      </>}
+    </div></Modal>}
     {modal?.type === 'day' && <Modal title={modal.day.toFormat('cccc, LLLL d')} onClose={closeModal}><div className="form-body day-modal-events">{modal.events.map(event => <EventCard key={event.id} event={event} calendar={calendars.find(c => c.id === event.calendarId)} settings={settings} onClick={() => openEvent(event)} />)}</div></Modal>}
     {toast && <div className="toast" role="status"><CheckCheck size={17} />{toast}</div>}
   </div>;

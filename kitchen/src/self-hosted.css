@@ -14,3 +14,49 @@
 .meal-with-sides .meal-info strong { font-size:14px; line-height:1.35; }
 .meal-with-sides .meal-info > span { font-size:12px; line-height:1.4; }
 .meal-with-sides .meal-info small { font-size:12px; }
+
+.week-span-toggle { display:inline-flex; align-items:center; border:1px solid var(--line); background:#fff; border-radius:7px; padding:2px; gap:2px; }
+.week-span-toggle button { font-size:11px; padding:0 10px; min-height:36px; border-radius:5px; color:#6b785e; font-weight:500; white-space:nowrap; }
+.week-span-toggle button:hover { background:#f4f7ef; color:var(--green); }
+.week-span-toggle button.active { background:#edf3e4; color:var(--green); font-weight:600; }
+
+.planner-weeks { display:flex; flex-direction:column; gap:22px; }
+.planner-week-block { display:flex; flex-direction:column; gap:10px; }
+.planner-week-header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:2px 2px 0; }
+.planner-week-header strong { font-size:14px; font-weight:600; color:var(--ink); margin-right:8px; }
+.planner-week-header span { font-size:11px; color:var(--muted); }
+.planner-week-actions { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+
+.cook-timer-suggestions { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+.timer-chip { display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:7px 13px; border-radius:999px; background:var(--green); color:#fff; font-size:12px; font-weight:600; transition:background .15s, transform .15s; }
+.timer-chip:hover { background:#1d462e; transform:translateY(-1px); }
+.timer-chip.secondary { background:#fff; color:var(--green); border:1px solid #c9d9b7; }
+.timer-chip.secondary:hover { background:#f5f9ee; }
+
+.cook-timer-custom { background:#fff; border:1px solid #d5e2c4; border-radius:9px; padding:12px; margin:0 0 16px; display:flex; flex-direction:column; gap:10px; }
+.cook-timer-presets { display:flex; flex-wrap:wrap; gap:6px; }
+.cook-timer-inputs { display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap; }
+.cook-timer-inputs label { display:flex; flex-direction:column; gap:4px; font-size:10px; color:#6b7c5b; width:76px; }
+.cook-timer-inputs input { min-height:38px; padding:6px 8px; border:1px solid #d5e0c8; border-radius:6px; background:#fdfefb; color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums; }
+
+.cook-timers { display:grid; gap:10px; margin:14px 0 18px; }
+.cook-timer-card { background:#fff; border:1px solid #d7e3c8; border-radius:10px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; box-shadow:0 2px 6px #233b220a; }
+.cook-timer-card.is-done { background:#fff5ee; border-color:#dca084; animation:timerPulse 1.4s ease-in-out infinite; }
+@keyframes timerPulse { 0%, 100% { box-shadow:0 0 0 0 #ca765633; } 50% { box-shadow:0 0 0 6px #ca765618; } }
+.cook-timer-top { display:flex; align-items:center; gap:8px; }
+.cook-timer-step { font-size:10px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; padding:3px 8px; border-radius:999px; background:#eaf1df; color:var(--green); }
+.cook-timer-step:hover { background:#dce9ca; }
+.cook-timer-label { font-size:11px; color:var(--muted); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.cook-timer-main { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.cook-timer-readout { display:inline-flex; align-items:center; gap:6px; font-size:24px; font-weight:650; letter-spacing:-.5px; font-variant-numeric:tabular-nums; color:var(--deep); }
+.cook-timer-card.is-done .cook-timer-readout { color:#a84b3d; }
+.cook-timer-controls { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.kitchen-workspace .cook-timer-controls .button.small, .kitchen-workspace .cook-timer-custom .button.small { min-height:36px; padding:6px 10px; font-size:11px; }
+.kitchen-workspace .cook-timer-controls .icon-button { min-height:36px; width:36px; height:36px; }
+.kitchen-workspace .cook-timer-top .icon-button.small { min-height:28px; width:28px; height:28px; }
+
+@media(max-width:650px) {
+  .planner-tools { flex-wrap:wrap; }
+  .week-span-toggle { order:2; }
+  .cook-timer-readout { font-size:21px; }
+}

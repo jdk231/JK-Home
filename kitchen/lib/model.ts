@@ -39,6 +39,27 @@ export const normalize = (s: string) => s.trim().toLowerCase().replace(/\s+/g, "
 export const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 export function addDays(date: Date, count: number) { const next = new Date(date); next.setDate(next.getDate() + count); return next; }
 export function startOfWeek(date: Date, day = 1) { const next = new Date(date); next.setHours(12, 0, 0, 0); next.setDate(next.getDate() - (next.getDay() - day + 7) % 7); return next; }
+export type PlanWeekOption = { start: Date; weekStart: string; offset: number; dates: string[] };
+export function weekOffsetLabel(offset: number, span = 1) {
+  if (span > 1) return offset === 0 ? "This & next week" : offset === 1 ? "Next 2 weeks" : `${span} weeks`;
+  if (offset === 0) return "This week";
+  if (offset === 1) return "Next week";
+  if (offset === -1) return "Last week";
+  return offset > 1 ? `In ${offset} weeks` : `${-offset} weeks ago`;
+}
+export function planWeekOptions(anchorWeekStart: Date, currentWeekStart: Date, weekCount = 4, includeDay?: string, weekStartDay = 1): PlanWeekOption[] {
+  const seen = new Map<string, PlanWeekOption>();
+  const pushWeek = (start: Date) => {
+    const normalized = startOfWeek(start, weekStartDay);
+    const weekStart = dateKey(normalized);
+    if (seen.has(weekStart)) return;
+    const offset = Math.round((normalized.getTime() - currentWeekStart.getTime()) / (7 * 86_400_000));
+    seen.set(weekStart, { start: normalized, weekStart, offset, dates: Array.from({ length: 7 }, (_, i) => dateKey(addDays(normalized, i))) });
+  };
+  for (let i = 0; i < weekCount; i++) pushWeek(addDays(anchorWeekStart, i * 7));
+  if (includeDay && /^\d{4}-\d{2}-\d{2}$/.test(includeDay)) pushWeek(new Date(`${includeDay}T12:00:00`));
+  return Array.from(seen.values()).sort((a, b) => a.weekStart.localeCompare(b.weekStart));
+}
 export const newer = (a: Cell, b?: Cell) => !b || a.stamp > b.stamp || (a.stamp === b.stamp && a.actor > b.actor);
 export function mergeCells(a: Cells, b: Cells): Cells { const result = { ...a }; for (const [key, cell] of Object.entries(b)) if (newer(cell, result[key])) result[key] = cell; return result; }
 export const ingredientKey = (i: Pick<Ingredient, "name" | "unit">) => `${normalize(i.name)}|${normalize(i.unit)}`;

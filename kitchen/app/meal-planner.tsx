@@ -1,10 +1,11 @@
 import { newId } from "../lib/id";
 "use client";
 import { useState, useEffect, useMemo, useRef, isValidElement, type ReactNode, type FormEvent } from "react";
-import { CalendarDays, BookOpen, ShoppingBasket, Refrigerator, Wallet, Settings, Leaf, ChevronLeft, ChevronRight, Plus, Sparkles, Search, Heart, Clock, Users, X, Check, MoreHorizontal, ArrowRight, ArrowUpRight, RefreshCw, Download, Upload, Link as LinkIcon, Trash2, Pencil, CheckCircle2, Circle, WifiOff, CloudCheck, CookingPot, Printer, Copy, SlidersHorizontal, ArrowLeft, LogOut, Sprout, CheckCheck, Utensils, Sun, Moon, Coffee, Apple, Share2 } from "lucide-react";
+import { CalendarDays, BookOpen, ShoppingBasket, Refrigerator, Wallet, Settings, Leaf, ChevronLeft, ChevronRight, Plus, Sparkles, Search, Heart, Clock, Users, X, Check, MoreHorizontal, ArrowRight, ArrowUpRight, RefreshCw, Download, Upload, Link as LinkIcon, Trash2, Pencil, CheckCircle2, Circle, WifiOff, CloudCheck, CookingPot, Printer, Copy, SlidersHorizontal, ArrowLeft, LogOut, Sprout, CheckCheck, Utensils, Sun, Moon, Coffee, Apple, Share2, Timer, Play, Pause, RotateCcw, Bell } from "lucide-react";
 import { useKitchen } from "../lib/use-kitchen";
 import { STARTER_RECIPES } from "../lib/recipes";
-import { ALLERGENS, CATEGORIES, DEFAULT_PREFS, DIETS, MEALS, RECIPE_TYPES, isSideRecipe, originalServings, mealEntries, shoppingEditKey, shoppingCheckKey, copyMealWeek, clearMealWeek, addDays, cost, dateKey, eligible, generatePlan, groceries, ingredientKey, normalize, needsRecipePrices, resolvePrices, startOfWeek, type Cells, type Expense, type GroceryLine, type ShoppingEdit, type GroceryExtra, type Ingredient, type Meal, type PantryItem, type Prefs, type Recipe, type Slot } from "../lib/model";
+import { ALLERGENS, CATEGORIES, DEFAULT_PREFS, DIETS, MEALS, RECIPE_TYPES, isSideRecipe, originalServings, mealEntries, shoppingEditKey, shoppingCheckKey, copyMealWeek, clearMealWeek, addDays, cost, dateKey, eligible, generatePlan, groceries, ingredientKey, normalize, needsRecipePrices, resolvePrices, startOfWeek, planWeekOptions, weekOffsetLabel, type Cells, type Expense, type GroceryLine, type ShoppingEdit, type GroceryExtra, type Ingredient, type Meal, type PantryItem, type PlanWeekOption, type Prefs, type Recipe, type Slot } from "../lib/model";
+import { parseStepTimers, formatTimer, formatDurationLabel, remainingSeconds } from "../lib/cook-timer";
 import { cellValueSchema, recipeSchema } from "../lib/validation";
 import { backupValues } from "../lib/backup";
 import { textToRecipe } from "../lib/import-recipe";
@@ -22,13 +23,46 @@ const mealIcons = {Breakfast:Coffee,Lunch:Sun,Dinner:Moon,Snack:Apple};
 const fmt = (n:number) => Number(n.toFixed(2)).toLocaleString();
 const uid = () => newId();
 const timeLabel=(r:Recipe)=>r.minutesUnknown?"Time not listed":`${r.minutes} min`;
+const shortDayLabel=(day:string)=>new Date(`${day}T12:00:00`).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
 
-export default function MealPlanner({user,onSignOut,kitchen,activeTab,onNavigate,openRecipe,onRecipeOpened,homeDay}:{user:HouseholdUser;onSignOut:()=>void;kitchen:ReturnType<typeof useKitchen>;activeTab:Tab;onNavigate:(tab:Tab)=>void;openRecipe?:string;onRecipeOpened:()=>void;homeDay:string}) {
+let timerAudioCtx: AudioContext | null = null;
+function primeTimerAudio() {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!timerAudioCtx) timerAudioCtx = new AudioCtx();
+    if (timerAudioCtx.state === "suspended") void timerAudioCtx.resume();
+  } catch {}
+}
+function playTimerChime() {
+  try {
+    primeTimerAudio();
+    if (!timerAudioCtx) return;
+    const now = timerAudioCtx.currentTime;
+    const notes = [880, 1108.73, 1318.51, 880, 1108.73, 1318.51];
+    notes.forEach((freq, idx) => {
+      const osc = timerAudioCtx!.createOscillator();
+      const gain = timerAudioCtx!.createGain();
+      const start = now + idx * 0.16 + (idx >= 3 ? 0.18 : 0);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
+      osc.connect(gain);
+      gain.connect(timerAudioCtx!.destination);
+      osc.start(start);
+      osc.stop(start + 0.26);
+    });
+  } catch {}
+}
+
+export default function MealPlanner({user,onSignOut,kitchen,activeTab,onNavigate,openRecipe,onRecipeOpened,homeDay}:{user:HouseholdUser;onSignOut:()=>void;kitchen:ReturnType<typeof useKitchen>;activeTab:Tab;onNavigate:(tab:Tab)=>void;openRecipe?:{id:string;target?:Target};onRecipeOpened:()=>void;homeDay:string}) {
   const {cells,change,ready,status,sync}=kitchen;
-  const tab=activeTab; const setTab=onNavigate; const [weekOffset,setWeekOffset]=useState(0); const [modal,setModal]=useState<Modal>(null);
+  const tab=activeTab; const setTab=onNavigate; const [weekOffset,setWeekOffset]=useState(0); const [plannerWeeks,setPlannerWeeks]=useState<1|2>(1); const [modal,setModal]=useState<Modal>(null);
   const [toast,setToast]=useState(""); const [search,setSearch]=useState(""); const [mealFilter,setMealFilter]=useState("All"); const [dietFilter,setDietFilter]=useState("All");
   const [sourceFilter,setSourceFilter]=useState("All");
-  useEffect(()=>{if(openRecipe){setModal({type:"recipe",id:openRecipe});onRecipeOpened();}},[openRecipe,onRecipeOpened]);
+  useEffect(()=>{if(openRecipe){setModal({type:"recipe",id:openRecipe.id,target:openRecipe.target});onRecipeOpened();}},[openRecipe,onRecipeOpened]);
   const [favoritesOnly,setFavoritesOnly]=useState(false); const [preferencesOnly,setPreferencesOnly]=useState(false); const [hideChecked,setHideChecked]=useState(false);
   const [installPrompt,setInstallPrompt]=useState<any>(null); const [installed,setInstalled]=useState(false);
   const fileRef=useRef<HTMLInputElement>(null);
@@ -40,8 +74,15 @@ export default function MealPlanner({user,onSignOut,kitchen,activeTab,onNavigate
   },[cells]);
   const pantry=useMemo(()=>Object.entries(cells).filter(([k,c])=>k.startsWith("pantry:")&&c.value).map(([,c])=>c.value as PantryItem).sort((a,b)=>(a.expires||"9999").localeCompare(b.expires||"9999")||a.name.localeCompare(b.name)),[cells]);
   const prices=useMemo(()=>resolvePrices(recipes,cells),[recipes,cells]);
-  const week=startOfWeek(addDays(new Date(`${homeDay}T12:00:00`),weekOffset*7),prefs.weekStart);
+  const currentWeek=startOfWeek(new Date(`${homeDay}T12:00:00`),prefs.weekStart);
+  const week=addDays(currentWeek,weekOffset*7);
   const dates=Array.from({length:7},(_,i)=>dateKey(addDays(week,i)));
+  const visibleWeeks=Array.from({length:plannerWeeks},(_,idx)=>{
+    const start=addDays(week,idx*7);
+    const weekDates=Array.from({length:7},(_,i)=>dateKey(addDays(start,i)));
+    const weekPlanned=weekDates.reduce((sum,d)=>sum+MEALS.filter(m=>mealEntries(cells,d,m).length>0).length,0);
+    return {start,offset:weekOffset+idx,dates:weekDates,planned:weekPlanned};
+  });
   const list=groceries(cells,dates,recipes,pantry,prefs.usePantry);
   const shopping=list.filter(l=>l.needed>.001); const estimate=shopping.reduce((sum,i)=>sum+i.needed*i.price,0);
   const planned=dates.reduce((sum,d)=>sum+MEALS.filter(m=>mealEntries(cells,d,m).length>0).length,0);
@@ -58,9 +99,15 @@ export default function MealPlanner({user,onSignOut,kitchen,activeTab,onNavigate
     setInstalled(window.matchMedia("(display-mode: standalone)").matches);
     return()=>window.removeEventListener("beforeinstallprompt",handler);
   },[]);
-  const choose=(r:Recipe,target:Target,servings=originalServings(r))=>{
+  const choose=(r:Recipe,target:Target,servings=originalServings(r),fromTarget?:Target)=>{
     if(!eligible(r,{...prefs,maxMinutes:1440})){notify("This recipe conflicts with your dietary preferences. Review them in Settings first.");return;}
-    change({[slotKey(target.addSide?{...target,sideId:target.sideId||uid()}:target)]:{recipeId:r.id,servings}});setModal(null);notify(`${r.title} added to your week.`);
+    const nextKey=slotKey(target.addSide?{...target,sideId:target.sideId||uid()}:target);
+    const prevKey=fromTarget?slotKey(fromTarget):undefined;
+    const prevSlot=prevKey?cells[prevKey]?.value as Slot|undefined:undefined;
+    const updates:Record<string,unknown>={[nextKey]:{recipeId:r.id,servings,cooked:prevKey===nextKey?prevSlot?.cooked:false}};
+    if(prevKey&&prevKey!==nextKey)updates[prevKey]=null;
+    change(updates);setModal(null);
+    notify(prevKey&&prevKey!==nextKey?`Moved ${r.title} to ${shortDayLabel(target.day)}.`:prevKey===nextKey?`Updated ${r.title}.`:`${r.title} added to ${shortDayLabel(target.day)}.`);
   };
   const generate=()=>{
     const result=generatePlan(recipes,prefs,dates,cells,pantry,false,prices);
@@ -86,22 +133,26 @@ export default function MealPlanner({user,onSignOut,kitchen,activeTab,onNavigate
   const sourceGroups=Array.from(new Set(recipes.map(r=>r.sourceGroup).filter(Boolean))) as string[];
   const filtered=recipes.filter(r=>(sourceFilter==="All"||r.sourceGroup===sourceFilter)&&(mealFilter==="All"||(r.meal===mealFilter||(mealFilter==="Side"&&isSideRecipe(r))))&&(dietFilter==="All"||r.diets.includes(dietFilter))&&(!favoritesOnly||r.favorite)&&(!preferencesOnly||eligible(r,prefs))&&`${r.title} ${r.sourceGroup||""} ${r.source||""} ${r.ingredients.map(i=>i.name).join(" ")}`.toLowerCase().includes(search.toLowerCase()));
   const weekNavigation=<div className="week-nav"><button className="icon-button" aria-label="Previous week" onClick={()=>setWeekOffset(n=>n-1)}><ChevronLeft size={18}/></button><button className="week-label" onClick={()=>setWeekOffset(0)} title="Go to current week"><CalendarDays size={16}/>{rangeLabel(week)}</button><button className="icon-button" aria-label="Next week" onClick={()=>setWeekOffset(n=>n+1)}><ChevronRight size={18}/></button></div>;
-  const budgetCard=<div className="budget-overview"><div><span className="eyebrow">{list.some(i=>i.price===0||i.quantityUnknown)?"PARTIAL GROCERY ESTIMATE":"THIS WEEK’S GROCERY ESTIMATE"}</span><div className="budget-amount">{money(estimate)} <span>/ {money(prefs.budget)}</span></div><div className="progress-track"><span className={left<0?"over":""} style={{width:`${Math.min(100,estimate/prefs.budget*100)}%`}}/></div><div className="budget-meta"><span>{left>=0?`${money(left)} left to plan`:`${money(-left)} over budget`}</span><button onClick={()=>go("settings")}>Edit budget <ArrowUpRight size={13}/></button></div></div><div className="budget-divider"/><div className="budget-count"><span className="stat-icon"><Utensils size={19}/></span><strong>{planned}<small> meals planned</small></strong><span>{prefs.portionMode==="household"?prefs.servings+" people":"Original recipe amounts"} · {prefs.store}</span></div><div className="budget-divider"/><button className="budget-shopping" onClick={()=>go("groceries")}><span className="stat-icon"><ShoppingBasket size={19}/></span><strong>{shopping.length}<small> grocery items</small></strong><span>View shopping list <ArrowRight size={14}/></span></button></div>;
+  const plannerNavigation=<div className="week-nav"><button className="icon-button" aria-label="Previous week" onClick={()=>setWeekOffset(n=>n-1)}><ChevronLeft size={18}/></button><button className="week-label" onClick={()=>setWeekOffset(0)} title="Go to current week"><CalendarDays size={16}/>{rangeLabel(week,plannerWeeks*7-1)}</button><button className="icon-button" aria-label="Next week" onClick={()=>setWeekOffset(n=>n+1)}><ChevronRight size={18}/></button></div>;
+  const budgetCard=<div className="budget-overview"><div><span className="eyebrow">{list.some(i=>i.price===0||i.quantityUnknown)?"PARTIAL GROCERY ESTIMATE":weekOffset===0?"THIS WEEK’S GROCERY ESTIMATE":`${weekOffsetLabel(weekOffset).toUpperCase()} GROCERY ESTIMATE`}</span><div className="budget-amount">{money(estimate)} <span>/ {money(prefs.budget)}</span></div><div className="progress-track"><span className={left<0?"over":""} style={{width:`${Math.min(100,estimate/prefs.budget*100)}%`}}/></div><div className="budget-meta"><span>{left>=0?`${money(left)} left to plan`:`${money(-left)} over budget`}</span><button onClick={()=>go("settings")}>Edit budget <ArrowUpRight size={13}/></button></div></div><div className="budget-divider"/><div className="budget-count"><span className="stat-icon"><Utensils size={19}/></span><strong>{planned}<small> meals planned</small></strong><span>{prefs.portionMode==="household"?prefs.servings+" people":"Original recipe amounts"} · {prefs.store}</span></div><div className="budget-divider"/><button className="budget-shopping" onClick={()=>go("groceries")}><span className="stat-icon"><ShoppingBasket size={19}/></span><strong>{shopping.length}<small> grocery items</small></strong><span>View shopping list <ArrowRight size={14}/></span></button></div>;
 
   return <div className="app-shell embedded-kitchen">
     <aside className="sidebar"><a className="brand" href="#plan" onClick={()=>go("plan")}><span className="brand-mark"><Leaf size={26}/></span><span className="app-brand-name">J&K Home<small>Meal planning</small></span></a><span className="nav-caption">NAVIGATION</span><nav>{navigation.map(n=><button key={n.id} className={`nav-item ${tab===n.id?"active":""}`} onClick={()=>go(n.id)}><n.icon size={20}/><span>{n.label}</span>{n.id==="groceries"&&shopping.length>0&&<b>{shopping.filter(i=>!i.checked).length}</b>}</button>)}</nav><div className="sidebar-bottom"><button className={`nav-item ${tab==="settings"?"active":""}`} onClick={()=>go("settings")}><Settings size={19}/>Settings & preferences</button><div className="profile"><span className="avatar">{user.name.slice(0,1).toUpperCase()}</span><div><strong>{user.name}</strong><span>Household account</span></div><button className="icon-button" aria-label="Account settings" onClick={()=>go("settings")}><MoreHorizontal size={20}/></button></div></div></aside>
     <main className="main"><header className="topbar"><div className="breadcrumb"><span>J&K Home</span><ChevronRight size={13}/><strong>{tab==="settings"?"Settings":navigation.find(n=>n.id===tab)?.label}</strong></div><button className={`sync-status ${status.startsWith("All")?"synced":""}`} onClick={()=>void sync()} title="Sync now">{status.startsWith("All")?<CloudCheck size={15}/>:status.startsWith("Offline")?<WifiOff size={15}/>:<RefreshCw size={14}/>}<span>{ready?status:"Loading…"}</span></button><button className="mobile-profile avatar" aria-label="Settings" onClick={()=>go("settings")}>{user.name.slice(0,1)}</button></header>
     <div className="content">
       {tab==="plan"&&<>
-        <div className="page-heading"><div><div className="eyebrow greeting"><span/> WEEKLY PLAN</div><h1>Meal planner</h1><p>Plan meals and review your shopping estimate.</p></div><button className="button primary" onClick={generate} disabled={!ready}><Sparkles size={17}/>Generate plan</button></div>
+        <div className="page-heading"><div><div className="eyebrow greeting"><span/> WEEKLY PLAN</div><h1>Meal planner</h1><p>Plan meals across this week and upcoming weeks, and review your shopping estimate.</p></div><button className="button primary" onClick={generate} disabled={!ready}><Sparkles size={17}/>Generate plan</button></div>
         {budgetCard}
-        <section className="planner-section"><div className="section-heading"><div className="section-title"><h2>On the menu</h2><span className="soft-badge">{weekOffset===0?"This week":weekOffset===1?"Next week":"Your plan"}</span></div><div className="planner-tools">{weekNavigation}<button className="icon-button bordered" aria-label="Planner options" onClick={()=>go("settings")}><SlidersHorizontal size={17}/></button><button className="icon-button bordered" aria-label="Copy previous week" title="Copy previous week into empty slots" onClick={()=>{const changes=copyMealWeek(cells,dates,prefs.meals);if(Object.keys(changes).length){change(changes);notify("Copied the previous week into empty slots.");}else notify("No previous meals to copy into empty slots.");}}><Copy size={17}/></button></div></div>
-        <div className="planner-scroll"><div className="planner-grid" style={{gridTemplateColumns:`84px repeat(${prefs.meals.length},minmax(175px,1fr))`}}><div className="grid-corner">DAY</div>{prefs.meals.map(meal=>{const Icon=mealIcons[meal];return <div className="meal-column" key={meal}><Icon size={16}/>{meal}</div>;})}{dates.map((day,i)=>{const d=addDays(week,i),today=day===dateKey(new Date());return <div className={`day-row ${today?"today":""}`} key={day}><div className="day-label"><span>{d.toLocaleDateString(undefined,{weekday:"short"})}</span><strong>{d.getDate()}</strong>{today&&<small>TODAY</small>}</div>{prefs.meals.map(meal=>{const entries=mealEntries(cells,day,meal);
+        <section className="planner-section"><div className="section-heading"><div className="section-title"><h2>On the menu</h2><span className="soft-badge">{weekOffsetLabel(weekOffset,plannerWeeks)}</span></div><div className="planner-tools"><div className="week-span-toggle" role="group" aria-label="Weeks displayed"><button type="button" className={plannerWeeks===1?"active":""} aria-pressed={plannerWeeks===1} onClick={()=>setPlannerWeeks(1)}>1 week</button><button type="button" className={plannerWeeks===2?"active":""} aria-pressed={plannerWeeks===2} onClick={()=>setPlannerWeeks(2)}>2 weeks</button></div>{plannerNavigation}<button className="icon-button bordered" aria-label="Planner options" onClick={()=>go("settings")}><SlidersHorizontal size={17}/></button>{plannerWeeks===1&&<button className="icon-button bordered" aria-label="Copy previous week" title="Copy previous week into empty slots" onClick={()=>{const changes=copyMealWeek(cells,dates,prefs.meals);if(Object.keys(changes).length){change(changes);notify("Copied the previous week into empty slots.");}else notify("No previous meals to copy into empty slots.");}}><Copy size={17}/></button>}</div></div>
+        <div className="planner-weeks">{visibleWeeks.map(w=><div className="planner-week-block" key={dateKey(w.start)}>
+        {plannerWeeks>1&&<div className="planner-week-header"><div><strong>{weekOffsetLabel(w.offset)}</strong><span>{rangeLabel(w.start)}</span></div><div className="planner-week-actions"><button className="text-button" onClick={()=>{const changes=copyMealWeek(cells,w.dates,prefs.meals);if(Object.keys(changes).length){change(changes);notify(`Copied previous week into ${weekOffsetLabel(w.offset).toLowerCase()}.`);}else notify("No previous meals to copy into empty slots.");}}><Copy size={14}/>Copy previous week</button>{w.planned>0&&<button className="text-button danger" onClick={()=>setModal({type:"confirm",title:`Clear ${weekOffsetLabel(w.offset).toLowerCase()}’s meals?`,message:`Recipes and pantry items are preserved. This removes only the meal slots for ${rangeLabel(w.start)}.`,run:()=>{change(clearMealWeek(cells,w.dates));setModal(null);}})}>Clear week</button>}</div></div>}
+        <div className="planner-scroll"><div className="planner-grid" style={{gridTemplateColumns:`84px repeat(${prefs.meals.length},minmax(175px,1fr))`}}><div className="grid-corner">DAY</div>{prefs.meals.map(meal=>{const Icon=mealIcons[meal];return <div className="meal-column" key={meal}><Icon size={16}/>{meal}</div>;})}{w.dates.map((day,i)=>{const d=addDays(w.start,i),today=day===homeDay;return <div className={`day-row ${today?"today":""}`} key={day}><div className="day-label"><span>{d.toLocaleDateString(undefined,{weekday:"short"})}</span><strong>{d.getDate()}</strong>{today&&<small>TODAY</small>}</div>{prefs.meals.map(meal=>{const entries=mealEntries(cells,day,meal);
 return <div className="meal-cell meal-with-sides" key={meal} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();try{const dragged=JSON.parse(e.dataTransfer.getData("application/jk-home"));const value=cells[dragged.key]?.value;const destination=dragged.key.includes(":side:")?'slot:'+day+':'+meal+':side:'+uid():'slot:'+day+':'+meal;if(value&&dragged.key!==destination)change({[destination]:value,[dragged.key]:null});}catch{}}}>
 {entries.map(({key,slot})=>{const r=recipes.find(r=>r.id===slot.recipeId);if(!r)return null;const sideId=key.split(":side:")[1];return <button key={key} className={'planned-meal '+(slot.cooked?'cooked':'')} draggable onDragStart={e=>e.dataTransfer.setData("application/jk-home",JSON.stringify({key}))} onClick={()=>setModal({type:"recipe",id:r.id,target:{day,meal,sideId}})}><span className="meal-art" style={{background:r.color}}>{r.emoji}</span><span className="meal-info"><strong>{sideId&&<small>Side · </small>}{r.title}</strong><span>{slot.servings} {r.servingsUnknown?(slot.servings===1?"batch":"batches"):(slot.servings===1?"serving":"servings")} · {timeLabel(r)}</span></span></button>;})}
 {!entries.some(e=>!e.key.includes(":side:"))&&<button className="empty-slot" onClick={()=>setModal({type:"picker",target:{day,meal}})}><Plus size={16}/><span>Add a meal</span></button>}
 <button className="text-button add-side" onClick={()=>setModal({type:"picker",target:{day,meal,addSide:true}})}><Plus size={15}/>Add side</button></div>;})}</div>;})}</div></div>
-        <div className="planner-footer"><span><span className="tiny-dot"/> {planned?"Tap a meal to swap it, change servings, or start cooking.":"Add meals manually or use Generate plan."}</span>{planned>0&&<button className="text-button danger" onClick={()=>setModal({type:"confirm",title:"Clear this week’s meals?",message:"Recipes and pantry items are preserved. This removes only the meal slots for the displayed week.",run:()=>{change(clearMealWeek(cells,dates));setModal(null);}})}>Clear week</button>}</div></section>
+        </div>)}</div>
+        <div className="planner-footer"><span><span className="tiny-dot"/> {visibleWeeks.some(w=>w.planned>0)?"Tap a meal to swap it, change servings, or start cooking.":"Add meals manually or use Generate plan."}</span>{plannerWeeks===1&&planned>0&&<button className="text-button danger" onClick={()=>setModal({type:"confirm",title:"Clear this week’s meals?",message:"Recipes and pantry items are preserved. This removes only the meal slots for the displayed week.",run:()=>{change(clearMealWeek(cells,dates));setModal(null);}})}>Clear week</button>}</div></section>
         <section><div className="section-heading"><div><div className="eyebrow">RECIPES</div><h2>Dinner suggestions</h2></div><button className="text-button" onClick={()=>go("recipes")}>Explore recipes <ArrowRight size={16}/></button></div><div className="recipe-grid featured">{recipes.filter(r=>r.meal==="Dinner"&&eligible(r,prefs)).slice(0,4).map(r=>card(r,()=>setModal({type:"recipe",id:r.id})))}</div></section>
         <div className="pantry-callout"><span className="callout-art">🥬</span><div><h3>Pantry ingredients</h3><p>Track ingredients to adjust your shopping list.</p></div><button className="button secondary" onClick={()=>go("pantry")}>Open my pantry <ArrowRight size={16}/></button></div>
       </>}
@@ -157,7 +208,7 @@ return <div className="meal-cell meal-with-sides" key={meal} onDragOver={e=>e.pr
     {toast&&<div className="toast" role="status"><CheckCircle2 size={18}/><span>{toast}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast("")}><X size={16}/></button></div>}
     {modal&&<Dialog title={modal.type==="recipe"?"Recipe details":modal.type==="picker"?(modal.target.addSide||modal.target.sideId?"Choose a side":`Choose ${modal.target.meal.toLowerCase()}`):modal.type==="editor"?(modal.recipe?"Edit recipe":"Add your own recipe"):modal.type==="pantry"?(modal.item?"Edit ingredient":"Add to your pantry"):modal.type==="scan"?"Take a look inside your fridge":modal.type==="import"?"Bring a recipe home":modal.type==="extra"?(modal.line?"Edit shopping item":"Add to your shopping list"):modal.type==="expense"?"Log a grocery receipt":modal.title} onClose={()=>setModal(null)} wide={modal.type==="recipe"||modal.type==="editor"||modal.type==="picker"}>
       {modal.type==="picker"&&<RecipePicker recipes={recipes.filter(r=>eligible(r,{...prefs,maxMinutes:1440}))} target={modal.target} money={money} prices={prices} onChoose={r=>choose(r,modal.target)} onNew={()=>setModal({type:"editor",target:modal.target})}/>}
-      {modal.type==="recipe"&&(()=>{const r=recipes.find(r=>r.id===modal.id);if(!r)return <p>This recipe was removed.</p>;const slot=modal.target?cells[slotKey(modal.target)]?.value as Slot:null;return <RecipeDetail recipe={r} target={modal.target} initialServings={slot?.servings||originalServings(r)} dates={dates} money={money} prices={prices} cooked={slot?.cooked} onAdd={(target,servings)=>choose(r,target,servings)} onEdit={()=>setModal({type:"editor",recipe:r})} onFavorite={()=>change({[`recipe:${r.id}`]:{...r,favorite:!r.favorite}})} onSwap={modal.target?()=>setModal({type:"picker",target:modal.target!}):undefined} onCooked={modal.target?()=>{change({[slotKey(modal.target!)]:{...slot,cooked:!slot?.cooked}});notify(slot?.cooked?"Marked as not cooked.":"Another good meal, made.");}:undefined} onRemove={modal.target?()=>{change({[slotKey(modal.target!)]:null});setModal(null);}:undefined} onDelete={()=>setModal({type:"confirm",title:"Delete this recipe?",message:"This removes it from your recipe book and planned meals. This change will sync to your other devices.",run:()=>{const changes:Record<string,unknown>={[`recipe:${r.id}`]:null};for(const[k,c]of Object.entries(cells))if(k.startsWith("slot:")&&(c.value as Slot)?.recipeId===r.id)changes[k]=null;change(changes);setModal(null);notify("Recipe removed.");}})}/>;})()}
+      {modal.type==="recipe"&&(()=>{const r=recipes.find(r=>r.id===modal.id);if(!r)return <p>This recipe was removed.</p>;const slot=modal.target?cells[slotKey(modal.target)]?.value as Slot:null;const planWeeks=planWeekOptions(week,currentWeek,4,modal.target?.day,prefs.weekStart);const defaultDay=modal.target?.day||(dates.includes(homeDay)?homeDay:dates[0]);return <RecipeDetail key={`${r.id}:${modal.target?slotKey(modal.target):"book"}`} recipe={r} target={modal.target} initialServings={slot?.servings||originalServings(r)} planWeeks={planWeeks} defaultDay={defaultDay} money={money} prices={prices} cooked={slot?.cooked} onAdd={(target,servings)=>choose(r,target,servings,modal.target)} onEdit={()=>setModal({type:"editor",recipe:r})} onFavorite={()=>change({[`recipe:${r.id}`]:{...r,favorite:!r.favorite}})} onSwap={modal.target?()=>setModal({type:"picker",target:modal.target!}):undefined} onCooked={modal.target?()=>{change({[slotKey(modal.target!)]:{...slot,cooked:!slot?.cooked}});notify(slot?.cooked?"Marked as not cooked.":"Another good meal, made.");}:undefined} onRemove={modal.target?()=>{change({[slotKey(modal.target!)]:null});setModal(null);notify("Removed from meal plan. Recipe kept in Recipes.");}:undefined} onDelete={()=>setModal({type:"confirm",title:"Delete this recipe?",message:"This removes it from your recipe book and planned meals. This change will sync to your other devices.",run:()=>{const changes:Record<string,unknown>={[`recipe:${r.id}`]:null};for(const[k,c]of Object.entries(cells))if(k.startsWith("slot:")&&(c.value as Slot)?.recipeId===r.id)changes[k]=null;change(changes);setModal(null);notify("Recipe removed.");}})}/>;})()}
       {modal.type==="editor"&&<RecipeEditor mealType={modal.target?.addSide?"Side":undefined} initial={modal.recipe?{...modal.recipe,ingredients:modal.recipe.ingredients.map(i=>({...i,price:prices[ingredientKey(i)]??i.price}))}:undefined} onSave={r=>{change({[`recipe:${r.id}`]:r,...Object.fromEntries(r.ingredients.map(i=>[`price:${ingredientKey(i)}`,i.price]))});setModal({type:"recipe",id:r.id,target:modal.target});notify("Recipe saved.");}}/>}
       {modal.type==="pantry"&&<PantryForm item={modal.item} suggestions={Array.from(new Map(recipes.flatMap(r=>r.ingredients).map(i=>[i.name,i])).values())} onSave={p=>{change({[`pantry:${p.id}`]:p});setModal(null);notify("Pantry updated.");}} onDelete={modal.item?()=>{change({[`pantry:${modal.item!.id}`]:null});setModal(null);}:undefined}/>}
       {modal.type==="scan"&&<PhotoImport kind="pantry" onPantry={items=>{const updates:Record<string,unknown>={};for(const item of items){const match=pantry.find(p=>ingredientKey(p)===ingredientKey(item));const id=match?.id||item.id;updates[`pantry:${id}`]={...item,id,quantity:(match?.quantity||0)+item.quantity};}change(updates);setModal(null);notify("Reviewed ingredients added to your pantry.");}}/>}
@@ -173,7 +224,7 @@ else change({['grocery:general:'+item.id]:item});setModal(null);notify("Shopping
   </div>;
 }
 
-function rangeLabel(week:Date){const end=addDays(week,6);return `${week.toLocaleDateString(undefined,{month:"short",day:"numeric"})} – ${end.toLocaleDateString(undefined,{month:week.getMonth()!==end.getMonth()?"short":undefined,day:"numeric"})}, ${end.getFullYear()}`;}
+function rangeLabel(week:Date,spanDays=6){const end=addDays(week,spanDays);return `${week.toLocaleDateString(undefined,{month:"short",day:"numeric"})} – ${end.toLocaleDateString(undefined,{month:week.getMonth()!==end.getMonth()?"short":undefined,day:"numeric"})}, ${end.getFullYear()}`;}
 function categoryEmoji(category:string){return ({Produce:"🥬","Meat & fish":"🍗","Dairy & eggs":"🥚","Grains & bakery":"🍞","Cans & jars":"🫘","Spices & staples":"🫙",Frozen:"🧊",Other:"🛒"})[category]||"🛒";}
 function download(content:string,name:string,type:string){const url=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function Field({label,children}:{label:string;children:ReactNode}){return isValidElement(children)&&children.type==="div"?<div className="field"><span>{label}</span>{children}</div>:<label className="field"><span>{label}</span>{children}</label>;}
@@ -188,18 +239,125 @@ function RecipePicker({recipes,target,money,prices,onChoose,onNew}:{recipes:Reci
  const [query,setQuery]=useState("");const [all,setAll]=useState(false);const filtered=recipes.filter(r=>(all||((target.addSide||target.sideId)?isSideRecipe(r):r.meal===target.meal))&&`${r.title} ${r.ingredients.map(i=>i.name).join(" ")}`.toLowerCase().includes(query.toLowerCase()));
  return <><p className="dialog-intro">{new Date(`${target.day}T12:00:00`).toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})} · {target.meal}</p><label className="search-box"><Search size={17}/><input autoFocus placeholder="Search recipes" aria-label="Search meals" value={query} onChange={e=>setQuery(e.target.value)}/></label><label className="toggle-inline picker-toggle"><input type="checkbox" checked={all} onChange={e=>setAll(e.target.checked)}/>Include other meal types</label><div className="picker-list">{filtered.map(r=><button className="picker-recipe" key={r.id} onClick={()=>onChoose(r)}><span className="picker-art" style={{background:r.color}}>{r.emoji}</span><div><strong>{r.title}</strong><span>{timeLabel(r)} · {needsRecipePrices(r,prices)?"Price needed":`${money(cost(r,1,prices))} / ${r.servingsUnknown?"batch":"serving"}`}</span></div><Plus size={18}/></button>)}</div>{!filtered.length&&<Empty icon={<Search/>} title="No matching meals" text="Try another search or adjust your food preferences."/>}<button className="button secondary full" onClick={onNew}><Plus size={16}/>Create a recipe instead</button></>;
 }
-function RecipeDetail({recipe:r,target,initialServings,dates,money,prices,cooked,onAdd,onEdit,onFavorite,onSwap,onCooked,onRemove,onDelete}:{recipe:Recipe;target?:Target;initialServings:number;dates:string[];money:(n:number)=>string;prices:Record<string,number>;cooked?:boolean;onAdd:(t:Target,s:number)=>void;onEdit:()=>void;onFavorite:()=>void;onSwap?:()=>void;onCooked?:()=>void;onRemove?:()=>void;onDelete:()=>void}){
- const [servings,setServings]=useState(initialServings);const[day,setDay]=useState(target?.day||dates[0]);const[meal,setMeal]=useState<Meal>(target?.meal||(r.meal==="Side"?"Dinner":r.meal));const[cookStep,setCookStep]=useState<number|null>(null);
- useEffect(()=>{if(cookStep===null)return;let lock:WakeLockSentinel|undefined;let cancelled=false;void navigator.wakeLock?.request("screen").then(l=>{lock=l;if(cancelled)void l.release();}).catch(()=>{});return()=>{cancelled=true;void lock?.release();};},[cookStep!==null]);
+type ActiveCookTimer = { id:string; stepIndex:number; label:string; totalSec:number; remainingSec:number; running:boolean; endsAt:number|null; done:boolean };
+function RecipeDetail({recipe:r,target,initialServings,planWeeks,defaultDay,money,prices,cooked,onAdd,onEdit,onFavorite,onSwap,onCooked,onRemove,onDelete}:{recipe:Recipe;target?:Target;initialServings:number;planWeeks:PlanWeekOption[];defaultDay:string;money:(n:number)=>string;prices:Record<string,number>;cooked?:boolean;onAdd:(t:Target,s:number)=>void;onEdit:()=>void;onFavorite:()=>void;onSwap?:()=>void;onCooked?:()=>void;onRemove?:()=>void;onDelete:()=>void}){
+ const [servings,setServings]=useState(initialServings);const[day,setDay]=useState(target?.day||defaultDay);const[meal,setMeal]=useState<Meal>(target?.meal||(r.meal==="Side"?"Dinner":r.meal));const[cookStep,setCookStep]=useState<number|null>(null);
+ const [timers,setTimers]=useState<ActiveCookTimer[]>([]);const[nowMs,setNowMs]=useState(()=>Date.now());const[customOpen,setCustomOpen]=useState(false);const[customMins,setCustomMins]=useState("5");const[customSecs,setCustomSecs]=useState("0");
+ const chimedIdsRef=useRef<Set<string>>(new Set());
+ const hasRunningTimer=timers.some(t=>t.running);
+ const stepSuggestions=useMemo(()=>cookStep!==null&&r.steps[cookStep]?parseStepTimers(r.steps[cookStep]):[],[cookStep,r.steps]);
+ useEffect(()=>{if(cookStep===null&&!hasRunningTimer)return;let lock:WakeLockSentinel|undefined;let cancelled=false;void navigator.wakeLock?.request("screen").then(l=>{lock=l;if(cancelled)void l.release();}).catch(()=>{});return()=>{cancelled=true;void lock?.release();};},[cookStep!==null||hasRunningTimer]);
+ useEffect(()=>{
+  if(!hasRunningTimer)return;
+  const interval=window.setInterval(()=>{
+   const now=Date.now();setNowMs(now);
+   setTimers(prev=>{
+    let changed=false;
+    const next=prev.map(t=>{
+     if(!t.running||t.endsAt===null)return t;
+     const rem=remainingSeconds(t,now);
+     if(rem<=0){changed=true;return {...t,remainingSec:0,running:false,endsAt:null,done:true};}
+     return t;
+    });
+    return changed?next:prev;
+   });
+  },250);
+  return()=>window.clearInterval(interval);
+ },[hasRunningTimer]);
+ useEffect(()=>{
+  let shouldChime=false;
+  for(const t of timers){
+   if(t.done&&!chimedIdsRef.current.has(t.id)){chimedIdsRef.current.add(t.id);shouldChime=true;}
+  }
+  if(shouldChime){playTimerChime();try{navigator.vibrate?.([200,120,200,120,300]);}catch{}}
+ },[timers]);
+ const startTimer=(seconds:number,stepIndex:number,label?:string)=>{
+  primeTimerAudio();
+  const clamped=Math.max(1,Math.min(24*3600,Math.round(seconds)));
+  const now=Date.now();setNowMs(now);
+  setTimers(prev=>[...prev,{id:uid(),stepIndex,label:label||formatDurationLabel(clamped),totalSec:clamped,remainingSec:clamped,running:true,endsAt:now+clamped*1000,done:false}]);
+ };
+ const toggleTimer=(id:string)=>{
+  primeTimerAudio();
+  const now=Date.now();setNowMs(now);
+  setTimers(prev=>prev.map(t=>{
+   if(t.id!==id)return t;
+   if(t.running)return {...t,remainingSec:remainingSeconds(t,now),running:false,endsAt:null};
+   const sec=t.done||t.remainingSec<=0?t.totalSec:t.remainingSec;
+   chimedIdsRef.current.delete(id);
+   return {...t,remainingSec:sec,running:true,endsAt:now+sec*1000,done:false};
+  }));
+ };
+ const addMinute=(id:string)=>{
+  primeTimerAudio();
+  const now=Date.now();setNowMs(now);
+  chimedIdsRef.current.delete(id);
+  setTimers(prev=>prev.map(t=>{
+   if(t.id!==id)return t;
+   const rem=(t.done?0:remainingSeconds(t,now))+60;
+   return {...t,totalSec:Math.max(t.totalSec,rem),remainingSec:rem,running:true,endsAt:now+rem*1000,done:false};
+  }));
+ };
+ const resetTimer=(id:string)=>{
+  chimedIdsRef.current.delete(id);
+  setTimers(prev=>prev.map(t=>t.id===id?{...t,remainingSec:t.totalSec,running:false,endsAt:null,done:false}:t));
+ };
+ const removeTimer=(id:string)=>{
+  chimedIdsRef.current.delete(id);
+  setTimers(prev=>prev.filter(t=>t.id!==id));
+ };
+ const submitCustomTimer=(e:FormEvent)=>{
+  e.preventDefault();
+  const mins=Math.max(0,Number(customMins)||0);
+  const secs=Math.max(0,Number(customSecs)||0);
+  const total=Math.round(mins*60+secs);
+  if(total<1)return;
+  startTimer(total,cookStep??0);
+  setCustomOpen(false);
+ };
+ const renderTimers=timers.length>0&&<div className="cook-timers" aria-live="polite">{timers.map(t=>{
+  const rem=t.done?0:remainingSeconds(t,nowMs);
+  const pct=t.totalSec>0?Math.min(100,Math.max(0,((t.totalSec-rem)/t.totalSec)*100)):100;
+  return <div key={t.id} className={`cook-timer-card ${t.done?"is-done":""}`}>
+   <div className="cook-timer-top">
+    <button type="button" className="cook-timer-step" onClick={()=>{if(t.stepIndex>=0&&t.stepIndex<r.steps.length)setCookStep(t.stepIndex);}}>Step {t.stepIndex+1}</button>
+    <span className="cook-timer-label">{t.label}</span>
+    <button type="button" className="icon-button small" aria-label={`Dismiss ${t.label} timer`} onClick={()=>removeTimer(t.id)}><X size={14}/></button>
+   </div>
+   <div className="cook-timer-main">
+    <strong className="cook-timer-readout">{t.done?<><Bell size={16}/>Done!</>:formatTimer(rem)}</strong>
+    <div className="cook-timer-controls">
+     <button type="button" className="button secondary small" onClick={()=>toggleTimer(t.id)}>{t.running?<><Pause size={14}/>Pause</>:<><Play size={14}/>{t.done?"Restart":"Resume"}</>}</button>
+     <button type="button" className="button secondary small" onClick={()=>addMinute(t.id)}>+1 min</button>
+     <button type="button" className="icon-button bordered" aria-label={`Reset ${t.label} timer`} title="Reset timer" onClick={()=>resetTimer(t.id)}><RotateCcw size={14}/></button>
+    </div>
+   </div>
+   <div className="progress-track"><span className={t.done?"over":""} style={{width:`${pct}%`}}/></div>
+  </div>;
+ })}</div>;
  return <><div className="detail-hero" style={{background:r.color}}><span>{r.emoji}</span><button className="favorite-button" aria-label="Toggle favorite" onClick={onFavorite}><Heart size={20} fill={r.favorite?"currentColor":"none"}/></button></div><div className="detail-title"><span className="eyebrow">{r.sourceGroup||r.meal}{r.diets.length>0&&" · "+r.diets.slice(0,2).join(" · ")}</span><h2>{r.title}</h2><p>{r.description}</p></div><div className="detail-stats"><span><Clock size={16}/>{timeLabel(r)}</span><span><Users size={16}/><button className="icon-button small" aria-label="Fewer servings" disabled={servings<=(r.servingsUnknown?.25:1)} onClick={()=>setServings(s=>Math.max(r.servingsUnknown?.25:1,s-(r.servingsUnknown?.25:1)))}>−</button>{servings} {r.servingsUnknown?(servings===1?"batch":"batches"):(servings===1?"serving":"servings")}<button className="icon-button small" aria-label="More servings" disabled={servings>=100} onClick={()=>setServings(s=>Math.min(100,s+(r.servingsUnknown?.25:1)))}>+</button></span><strong>{needsRecipePrices(r,prices)?"Price needed":<>{money(cost(r,servings,prices))} <small>estimated</small></>}</strong></div>
  {(r.servingsUnknown||r.minutesUnknown||r.dietaryReviewNeeded)&&<p className="document-import-note">{r.servingsUnknown&&"Original quantities represent one whole batch; serving yield was not listed. "}{r.minutesUnknown&&"Cooking time was not listed. "}{r.dietaryReviewNeeded&&"Dietary and allergen tags need review. "}Add missing time, yield and prices before using this recipe in automatic budget plans.</p>}
- <div className="detail-columns"><section><h3>Ingredients</h3><button className="text-button" onClick={()=>setServings(originalServings(r))}>Original recipe amount</button><ul className="ingredient-list">{r.ingredients.map((i,index)=><li key={index}><div><span>{i.original||i.name}</span>{i.group&&<small>{i.group}</small>}</div><strong>{i.quantityUnknown?"As written":`${fmt(i.quantity*servings/originalServings(r))} ${i.unit}`}</strong></li>)}</ul>{r.allergens.length>0&&<p className="allergen-note">Contains: {r.allergens.join(", ")}. Check ingredient labels.</p>}</section><section><div className="section-heading"><h3>Instructions</h3><button className="text-button" onClick={()=>setCookStep(cookStep===null?0:null)}>{cookStep===null?<><CookingPot size={15}/>Cook mode</>:"Exit cook mode"}</button></div>{cookStep!==null?<div className="cook-mode"><span className="eyebrow">STEP {cookStep+1} OF {r.steps.length}</span><p>{r.steps[cookStep]}</p><div className="button-group"><button className="button secondary" disabled={cookStep===0} onClick={()=>setCookStep(n=>Math.max(0,(n||0)-1))}><ChevronLeft size={16}/>Back</button><button className="button primary" onClick={()=>{if(cookStep===r.steps.length-1){setCookStep(null);if(onCooked&&!cooked)onCooked();}else setCookStep(n=>(n||0)+1);}}>{cookStep===r.steps.length-1?"Done":"Next"}<ChevronRight size={16}/></button></div></div>:<ol className="steps-list">{r.steps.map((step,i)=><li key={i}><span>{i+1}</span><p>{step}</p></li>)}</ol>}</section></div>
+ <div className="detail-columns"><section><h3>Ingredients</h3><button className="text-button" onClick={()=>setServings(originalServings(r))}>Original recipe amount</button><ul className="ingredient-list">{r.ingredients.map((i,index)=><li key={index}><div><span>{i.original||i.name}</span>{i.group&&<small>{i.group}</small>}</div><strong>{i.quantityUnknown?"As written":`${fmt(i.quantity*servings/originalServings(r))} ${i.unit}`}</strong></li>)}</ul>{r.allergens.length>0&&<p className="allergen-note">Contains: {r.allergens.join(", ")}. Check ingredient labels.</p>}</section><section><div className="section-heading"><h3>Instructions</h3><button className="text-button" disabled={!r.steps.length} onClick={()=>{primeTimerAudio();setCookStep(cookStep===null?0:null);setCustomOpen(false);}}>{cookStep===null?<><CookingPot size={15}/>Cook mode</>:"Exit cook mode"}</button></div>{cookStep!==null?<div className="cook-mode"><span className="eyebrow">STEP {cookStep+1} OF {r.steps.length}</span><p>{r.steps[cookStep]}</p>
+ <div className="cook-timer-suggestions">
+  {stepSuggestions.map((s,idx)=><button key={`${s.seconds}:${idx}`} type="button" className="timer-chip" onClick={()=>startTimer(s.seconds,cookStep,s.rangeLabel?`${s.label} (${s.rangeLabel})`:s.label)}><Timer size={15}/>Start {s.label}{s.rangeLabel?` (${s.rangeLabel})`:""}</button>)}
+  <button type="button" className="timer-chip secondary" onClick={()=>{primeTimerAudio();setCustomOpen(o=>!o);}}><Timer size={15}/>{customOpen?"Close custom timer":"Custom timer"}</button>
+ </div>
+ {customOpen&&<form className="cook-timer-custom" onSubmit={submitCustomTimer}>
+  <div className="cook-timer-presets">{[1,3,5,10,15].map(m=><button key={m} type="button" className="choice" onClick={()=>{startTimer(m*60,cookStep);setCustomOpen(false);}}>{m} min</button>)}</div>
+  <div className="cook-timer-inputs">
+   <label><span>Min</span><input type="number" min="0" max="1440" value={customMins} onChange={e=>setCustomMins(e.target.value)}/></label>
+   <label><span>Sec</span><input type="number" min="0" max="59" value={customSecs} onChange={e=>setCustomSecs(e.target.value)}/></label>
+   <button type="submit" className="button primary small"><Play size={14}/>Start</button>
+  </div>
+ </form>}
+ {renderTimers}
+ <div className="button-group"><button className="button secondary" disabled={cookStep===0} onClick={()=>{setCookStep(n=>Math.max(0,(n||0)-1));setCustomOpen(false);}}><ChevronLeft size={16}/>Back</button><button className="button primary" onClick={()=>{setCustomOpen(false);if(cookStep===r.steps.length-1){setCookStep(null);if(onCooked&&!cooked)onCooked();}else setCookStep(n=>(n||0)+1);}}>{cookStep===r.steps.length-1?"Done":"Next"}<ChevronRight size={16}/></button></div></div>:<><ol className="steps-list">{r.steps.map((step,i)=><li key={i}><span>{i+1}</span><p>{step}</p></li>)}</ol>{renderTimers}</>}</section></div>
  {r.notes&&r.notes.length>0&&<section className="document-notes"><h3>Recipe notes</h3>{r.notes.map((note,i)=><p key={i}>{note}</p>)}</section>}
  {r.referenceImages&&r.referenceImages.length>0&&<details className="document-source"><summary>Original source links & charts</summary><div className="document-images">{r.referenceImages.map((photo,i)=><figure key={i}><img src={photo.src} alt={photo.caption}/><figcaption>{photo.caption}</figcaption></figure>)}</div></details>}
  {r.originalText&&<details className="document-source"><summary>Original document text</summary><pre>{r.originalText}</pre></details>}
  {r.source&&/^https:\/\//i.test(r.source)&&<a className="text-button source-link" href={r.source} target="_blank" rel="noreferrer">View original recipe <ArrowUpRight size={14}/></a>}
- <div className="recipe-add-row"><Field label="Day"><select value={day} onChange={e=>setDay(e.target.value)}>{dates.map(d=><option value={d} key={d}>{new Date(`${d}T12:00:00`).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})}</option>)}</select></Field><Field label="Meal"><select value={meal} onChange={e=>setMeal(e.target.value as Meal)}>{MEALS.map(m=><option key={m}>{m}</option>)}</select></Field><button className="button primary" onClick={()=>onAdd({...target,day,meal,addSide:target?.addSide||(!target&&isSideRecipe(r))},servings)}><Plus size={16}/>{target?"Save to plan":"Add to plan"}</button></div>
- <div className="detail-actions"><button className="text-button" onClick={onEdit}><Pencil size={15}/>Edit recipe</button>{onSwap&&<button className="text-button" onClick={onSwap}><RefreshCw size={15}/>Swap meal</button>}{onCooked&&<button className="text-button" onClick={onCooked}><CheckCheck size={15}/>{cooked?"Mark not cooked":"Mark cooked"}</button>}{onRemove&&<button className="text-button danger" onClick={onRemove}>Remove from plan</button>}<button className="icon-button danger" aria-label="Delete recipe" onClick={onDelete}><Trash2 size={16}/></button></div></>;
+ <div className="recipe-add-row"><Field label="Day"><select value={day} onChange={e=>setDay(e.target.value)}>{planWeeks.map(w=><optgroup key={w.weekStart} label={`${weekOffsetLabel(w.offset)} · ${rangeLabel(w.start)}`}>{w.dates.map(d=><option value={d} key={d}>{shortDayLabel(d)}</option>)}</optgroup>)}</select></Field><Field label="Meal"><select value={meal} onChange={e=>setMeal(e.target.value as Meal)}>{MEALS.map(m=><option key={m}>{m}</option>)}</select></Field><button className="button primary" onClick={()=>onAdd({...target,day,meal,addSide:target?.addSide||(!target&&isSideRecipe(r))},servings)}><Plus size={16}/>{target?"Save to plan":"Add to plan"}</button></div>
+ <div className="detail-actions"><button className="text-button" onClick={onEdit}><Pencil size={15}/>Edit recipe</button>{onSwap&&<button className="text-button" onClick={onSwap}><RefreshCw size={15}/>Swap meal</button>}{onCooked&&<button className="text-button" onClick={onCooked}><CheckCheck size={15}/>{cooked?"Mark not cooked":"Mark cooked"}</button>}{onRemove&&<button className="text-button danger" onClick={onRemove}>Remove from plan</button>}<button className="icon-button danger" aria-label="Delete recipe" title="Delete recipe from recipe book" onClick={onDelete}><Trash2 size={16}/></button></div></>;
 }
 
 function RecipeEditor({initial,mealType,onSave}:{initial?:Recipe;mealType?:Recipe["meal"];onSave:(r:Recipe)=>void}){
