@@ -36,3 +36,23 @@ export function layoutTimedEvents(events, day, minimumMinutes = 30) {
   finishGroup();
   return entries;
 }
+
+export function timedEventTimeLabel(event, day, settings) {
+  if (event.allDay) return 'All day';
+  const start = DateTime.fromISO(event.start).setZone(settings.timezone);
+  const end = DateTime.fromISO(event.end).setZone(settings.timezone);
+  const startOfDay = day.setZone(settings.timezone).startOf('day');
+  const endOfDay = startOfDay.plus({ days: 1 });
+  const timeFmt = settings.clock24 ? 'HH:mm' : 'h:mm a';
+  const startsBefore = start < startOfDay;
+  const endsAfter = end > endOfDay;
+  if (!startsBefore && !endsAfter) return start.toFormat(timeFmt);
+  const longSpan = end.diff(start, 'days').days >= 6;
+  const dayTime = dt => dt.toFormat(longSpan ? `LLL d ${timeFmt}` : `ccc ${timeFmt}`);
+  if (!startsBefore && endsAfter) return `${start.toFormat(timeFmt)} – ${dayTime(end)}`;
+  if (startsBefore && !endsAfter) {
+    if (end.equals(endOfDay)) return `From ${dayTime(start)}`;
+    return `Until ${end.toFormat(timeFmt)}`;
+  }
+  return `${dayTime(start)} – ${dayTime(end)}`;
+}

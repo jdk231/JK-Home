@@ -1,8 +1,8 @@
 import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DateTime } from 'luxon';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { layoutTimedEvents } from './calendar-layout.js';
-import { onDay, timeLabel } from './lib.js';
+import { layoutTimedEvents, timedEventTimeLabel } from './calendar-layout.js';
+import { onDay } from './lib.js';
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
 const zoomOptions = [3, 5, 7, 24];
@@ -31,9 +31,15 @@ const TimedColumns = memo(function TimedColumns({ layouts, hourHeight, calendars
         {entries.map(({ event, startMinute, endMinute, column, columns }) => {
           const calendar = calendarById.get(event.calendarId);
           const short = DateTime.fromISO(event.end).diff(DateTime.fromISO(event.start), 'minutes').minutes <= 30;
-          return <button key={event.id} className={`timed-event ${short ? 'is-short' : ''} ${calendar?.color || 'sage'}`} style={{ top: startMinute / 60 * hourHeight, height: (endMinute - startMinute) / 60 * hourHeight, left: `calc(${column / columns * 100}% + 3px)`, width: `calc(${100 / columns}% - 6px)` }} onClick={() => onOpen(event)} aria-label={`${event.title}, ${timeLabel(event, settings)}, ${calendar?.name || 'Calendar'}`} title={`${event.title}\n${timeLabel(event, settings)}–${DateTime.fromISO(event.end).setZone(settings.timezone).toFormat(settings.clock24 ? 'HH:mm' : 'h:mm a')}\n${calendar?.name || ''}`}>
-            <strong>{event.title}</strong>{!short && <span>{timeLabel(event, settings)}{event.location ? ` · ${event.location}` : ''}</span>}
-          </button>;
+          const timeText = timedEventTimeLabel(event, day, settings);
+          const fullEnd = DateTime.fromISO(event.end).setZone(settings.timezone).toFormat(settings.clock24 ? 'HH:mm' : 'h:mm a');
+          const tooltipTime = timeText.includes('–') || timeText.startsWith('Until ') || timeText.startsWith('From ') ? timeText : `${timeText}–${fullEnd}`;
+          return <div key={event.id} className={`timed-event ${short ? 'is-short' : ''} ${calendar?.color || 'sage'}`} style={{ top: startMinute / 60 * hourHeight, height: (endMinute - startMinute) / 60 * hourHeight, left: `calc(${column / columns * 100}% + 3px)`, width: `calc(${100 / columns}% - 6px)` }}>
+            <button type="button" className="timed-event-hit" onClick={() => onOpen(event)} aria-label={`${event.title}, ${timeText}, ${calendar?.name || 'Calendar'}`} title={`${event.title}\n${tooltipTime}\n${calendar?.name || ''}`} />
+            <div className="timed-event-content" aria-hidden="true">
+              <strong>{event.title}</strong>{!short && <span>{timeText}{event.location ? ` · ${event.location}` : ''}</span>}
+            </div>
+          </div>;
         })}
         {today && <div className="current-time-line" style={{ top: (now.hour + now.minute / 60) * hourHeight }} aria-label={`Current time ${now.toFormat(settings.clock24 ? 'HH:mm' : 'h:mm a')}`}><span /></div>}
       </div>;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { layoutTimedEvents } from '../src/calendar-layout.js';
+import { layoutTimedEvents, timedEventTimeLabel } from '../src/calendar-layout.js';
 import { rangeFor, onDay } from '../src/lib.js';
 
 const day = DateTime.fromISO('2026-10-20', { zone: 'America/Chicago' });
@@ -75,4 +75,36 @@ test('hourly positioning uses the home timezone and handles the repeated DST hou
   const repeated = { id: 'fall', start: '2026-11-01T01:30:00-05:00', end: '2026-11-01T01:15:00-06:00' };
   const entry = layoutTimedEvents([repeated], DateTime.fromISO('2026-11-01', { zone: day.zoneName }))[0];
   assert.equal(entry.startMinute, 90); assert.equal(entry.endMinute, 135);
+});
+
+test('timedEventTimeLabel formats single-day, overnight, and multi-day event headings per day', () => {
+  const settings = { timezone: 'America/Chicago', clock24: false };
+  const single = event('single', '09:00', '11:00');
+  assert.equal(timedEventTimeLabel(single, day, settings), '9:00 AM');
+  assert.equal(timedEventTimeLabel(single, day, { ...settings, clock24: true }), '09:00');
+
+  const weekend = {
+    id: 'weekend',
+    start: '2026-12-10T08:00:00-06:00',
+    end: '2026-12-13T17:00:00-06:00',
+  };
+  const thu = DateTime.fromISO('2026-12-10', { zone: 'America/Chicago' });
+  assert.equal(timedEventTimeLabel(weekend, thu, settings), '8:00 AM – Sun 5:00 PM');
+  assert.equal(timedEventTimeLabel(weekend, thu.plus({ days: 1 }), settings), 'Thu 8:00 AM – Sun 5:00 PM');
+  assert.equal(timedEventTimeLabel(weekend, thu.plus({ days: 2 }), settings), 'Thu 8:00 AM – Sun 5:00 PM');
+  assert.equal(timedEventTimeLabel(weekend, thu.plus({ days: 3 }), settings), 'Until 5:00 PM');
+
+  const midnightEnd = {
+    id: 'midnight-end',
+    start: '2026-12-10T08:00:00-06:00',
+    end: '2026-12-14T00:00:00-06:00',
+  };
+  assert.equal(timedEventTimeLabel(midnightEnd, thu.plus({ days: 3 }), settings), 'From Thu 8:00 AM');
+
+  const longTrip = {
+    id: 'long-trip',
+    start: '2026-12-10T08:00:00-06:00',
+    end: '2026-12-18T17:00:00-06:00',
+  };
+  assert.equal(timedEventTimeLabel(longTrip, thu.plus({ days: 2 }), settings), 'Dec 10 8:00 AM – Dec 18 5:00 PM');
 });
