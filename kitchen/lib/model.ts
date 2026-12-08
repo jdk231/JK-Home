@@ -20,6 +20,35 @@ export type GroceryLine = Ingredient & { key: string; recipes: string[]; pantryQ
 export type ShoppingEdit = { name?: string; quantity?: number; unit?: string; price?: number; category?: string; removed?: boolean };
 export const shoppingEditKey = (line: GroceryLine, week: string) => 'shopping:' + (line.general ? 'general' : week) + ':' + line.key;
 export const shoppingCheckKey = (line: GroceryLine, week: string) => 'checked:' + (line.general ? 'general' : week) + ':' + line.key;
+export function removeShoppingLines(cells: Cells, lines: GroceryLine[], week: string): Record<string, unknown> {
+  const changes: Record<string, unknown> = {};
+  const clearIfPresent = (key: string) => {
+    if (cells[key]?.value !== undefined && cells[key]?.value !== null) changes[key] = null;
+  };
+  for (const line of lines) {
+    const fromRecipe = line.recipes.some(r => r !== "Added to list");
+    for (const extraKey of line.extraKeys) changes[extraKey] = null;
+    clearIfPresent(`checked:general:${line.key}`);
+    clearIfPresent(`checked:${week}:${line.key}`);
+    if (fromRecipe) {
+      clearIfPresent(`shopping:general:${line.key}`);
+      changes[`shopping:${week}:${line.key}`] = { removed: true };
+    } else {
+      clearIfPresent(`shopping:general:${line.key}`);
+      clearIfPresent(`shopping:${week}:${line.key}`);
+    }
+  }
+  return changes;
+}
+export function addGeneralShoppingItem(cells: Cells, item: GroceryExtra, week: string): Record<string, unknown> {
+  const key = ingredientKey(item);
+  const changes: Record<string, unknown> = { [`grocery:general:${item.id}`]: item };
+  if ((cells[`shopping:general:${key}`]?.value as ShoppingEdit | null)?.removed) changes[`shopping:general:${key}`] = null;
+  if ((cells[`shopping:${week}:${key}`]?.value as ShoppingEdit | null)?.removed) changes[`shopping:${week}:${key}`] = null;
+  if (cells[`checked:general:${key}`]?.value) changes[`checked:general:${key}`] = false;
+  if (cells[`checked:${week}:${key}`]?.value) changes[`checked:${week}:${key}`] = false;
+  return changes;
+}
 export function mealEntries(cells: Cells, day: string, meal: Meal) {
  const main='slot:'+day+':'+meal;
  return Object.entries(cells).filter(([key,c])=>c.value&&(key===main||key.startsWith(main+':side:'))).map(([key,c])=>({key,slot:c.value as Slot})).sort((a,b)=>Number(a.key!==main)-Number(b.key!==main)||a.key.localeCompare(b.key));

@@ -6,10 +6,17 @@
 .meal-with-sides .planned-meal { min-height:74px; flex-shrink:0; }
 .meal-with-sides .add-side { min-height:40px; padding:6px; justify-content:center; }
 .grocery-row .grocery-name { min-width:0; overflow-wrap:anywhere; }
-.grocery-row > .icon-button { flex-shrink:0; }
+.grocery-row > .icon-button, .grocery-row-actions { flex-shrink:0; }
+.grocery-row-actions { display:flex; align-items:center; gap:2px; }
+.kitchen-workspace .grocery-row-actions .icon-button { width:34px; height:34px; min-height:34px; }
+.kitchen-workspace .button.danger-outline { background:#fff8f6; border:1px solid #dfb7ae; color:#9d4639; }
+.kitchen-workspace .button.danger-outline:hover { background:#faeae4; border-color:#cfa095; }
+.shopping-hidden-note { background:#fff; border:1px solid var(--line); border-radius:11px; padding:26px 20px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px; color:var(--muted); font-size:13px; }
+.shopping-hidden-note .button-group { justify-content:center; flex-wrap:wrap; }
 
-.grocery-row { grid-template-columns:32px minmax(100px,1fr) 65px 75px 40px; }
-@media(max-width:600px) { .grocery-row { grid-template-columns:32px minmax(90px,1fr) 40px; } .grocery-row .unit-price,.grocery-row .line-total { display:none; } }
+.grocery-row { grid-template-columns:32px minmax(100px,1fr) 65px 75px 72px; }
+@media(max-width:600px) { .grocery-row { grid-template-columns:32px minmax(90px,1fr) 72px; } .grocery-row .unit-price,.grocery-row .line-total { display:none; } }
+@media print { .grocery-row-actions { display:none !important; } }
 
 .meal-with-sides .meal-info strong { font-size:14px; line-height:1.35; }
 .meal-with-sides .meal-info > span { font-size:12px; line-height:1.4; }

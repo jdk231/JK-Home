@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {DEFAULT_PREFS,groceries,generatePlan,originalServings,mealEntries,copyMealWeek,clearMealWeek,shoppingEditKey,shoppingCheckKey,type Cells,type Recipe} from '../lib/model';
+import {DEFAULT_PREFS,groceries,generatePlan,originalServings,mealEntries,copyMealWeek,clearMealWeek,shoppingEditKey,shoppingCheckKey,removeShoppingLines,addGeneralShoppingItem,type Cells,type Recipe} from '../lib/model';
 import {STARTER_RECIPES} from '../lib/recipes';
 import {mealEvents} from '../lib/calendar-meals';
 import {backupValues} from '../lib/backup';
@@ -85,4 +85,53 @@ test('half batches and shopping removals have accurate quantities and generation
  const line=groceries(extras,dates,[],[],false)[0];extras[shoppingEditKey(line,day)]=cell({removed:true});
  const result=generatePlan([main],{...DEFAULT_PREFS,meals:['Dinner'],budget:12},dates,extras,[]);
  assert.equal(result.complete,true);assert.equal(result.total,12);
+});
+test('deleting checked shopping items cleanly removes general, recipe, and hybrid items and allows re-adding',()=>{
+ const apply=(state:Cells,changes:Record<string,unknown>):Cells=>{
+  const next:Cells={...state};
+  for(const[k,v]of Object.entries(changes)){
+   assert.equal(cellValueSchema(k).safeParse(v).success,true,`schema failed for ${k}`);
+   next[k]=cell(v);
+  }
+  return next;
+ };
+ let state:Cells={
+  ...base,
+  'grocery:general:towels':cell({id:'towels',name:'paper towels',quantity:2,unit:'rolls',price:4,category:'Household'}),
+  'grocery:general:potatoes':cell({id:'potatoes',name:'potatoes',quantity:3,unit:'each',price:1,category:'Produce'}),
+ };
+ let list=groceries(state,dates,[main,side],[],false);
+ const towels=list.find(i=>i.name==='paper towels')!;
+ const chicken=list.find(i=>i.name.startsWith('chicken'))!;
+ const potatoes=list.find(i=>i.name==='potatoes')!;
+ state=apply(state,{
+  [shoppingCheckKey(towels,day)]:true,
+  [shoppingCheckKey(chicken,day)]:true,
+  [shoppingCheckKey(potatoes,day)]:true,
+ });
+ list=groceries(state,dates,[main,side],[],false);
+ const checked=list.filter(i=>i.checked);
+ assert.equal(checked.length,3);
+ state=apply(state,removeShoppingLines(state,checked,day));
+ // All three deleted from this week's shopping list; meal plan and recipes stay intact.
+ assert.equal(groceries(state,dates,[main,side],[],false).length,0);
+ assert.equal(state['grocery:general:towels'].value,null);
+ assert.equal(state['grocery:general:potatoes'].value,null);
+ assert.ok(state['recipe:main'].value);
+ assert.ok(state['slot:'+day+':Dinner'].value);
+ // Next week has no leftover general items or tombstones blocking recipes.
+ const nextWeek=['2026-11-23'];
+ const nextWeekState:Cells={...state,['slot:2026-11-23:Dinner']:cell({recipeId:side.id,servings:4})};
+ const nextList=groceries(nextWeekState,nextWeek,[main,side],[],false);
+ assert.equal(nextList.length,1);
+ assert.equal(nextList[0].name,'potatoes');
+ assert.equal(nextList[0].needed,8);
+ assert.equal(nextList[0].checked,false);
+ // Re-adding a previously deleted or legacy-removed general item shows up fresh and unchecked.
+ state=apply(state,{'shopping:general:paper towels|rolls':{removed:true},'checked:general:paper towels|rolls':true});
+ state=apply(state,addGeneralShoppingItem(state,{id:'towels2',name:'paper towels',quantity:1,unit:'rolls',price:4,category:'Household'},day));
+ const readded=groceries(state,dates,[main,side],[],false);
+ assert.equal(readded.length,1);
+ assert.equal(readded[0].name,'paper towels');
+ assert.equal(readded[0].checked,false);
 });
